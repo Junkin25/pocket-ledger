@@ -105,16 +105,20 @@ Each card then shows its payoff date and the interest left to pay.
 Your data lives only in this app on this device. If you clear your browser data, reset or lose the device, it's gone unless you have a backup.
 
 ### Make a backup (weekly)
-Tap **Back up** at the top.
-- **Phone:** choose **Drive** (or email it to yourself) from the share menu.
-- **Computer:** the file saves to your **Downloads** folder.
+Tap **Back up** at the top. You'll be asked to choose a **password** for the backup (recommended). The file is then encrypted, so anyone who gets hold of it sees only scrambled text. **If you forget the password, the backup can't be opened by anyone, including you**, so store it in a password manager or somewhere safe. You can also choose **Save without a password**.
+
+Then:
+- **Phone:** your share menu opens. Pick **Drive**, **Dropbox**, **OneDrive**, email, or any storage app you use, and save the file there.
+- **Computer:** the file saves to your **Downloads** folder. Drag it into your cloud storage folder.
+
+The backup is a file named like `pocket-ledger-backup-2026-12-02.txt`.
 
 The app reminds you if you haven't backed up in 7 days.
 
 ### Restore a backup, or move to a new device
 1. Install the app on the new device.
 2. Get the backup file onto it.
-3. Tap **Restore** and pick the file.
+3. Tap **Restore**, pick the file, and enter its password if it has one. On a phone, the file picker lets you open it straight from Drive or Dropbox: tap **☰** in the picker and choose the app.
 
 Restore **replaces** everything on that device with the backup.
 
