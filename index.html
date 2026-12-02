@@ -613,6 +613,13 @@ dialog.pw .btn-row { margin-top: 12px; }
   const longDate = s => parseD(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const shortDate = s => parseD(s).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const $ = id => document.getElementById(id);
+  // "phone", "tablet" or "computer", for messages about where data is stored
+  const DEVICE = (() => {
+    const ua = navigator.userAgent || "";
+    if (navigator.userAgentData && typeof navigator.userAgentData.mobile === "boolean") return navigator.userAgentData.mobile ? "phone" : /Android/i.test(ua) ? "tablet" : "computer";
+    if (/iPad|Tablet/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) return "tablet";
+    return /Mobi|iPhone|Android/i.test(ua) ? "phone" : "computer";
+  })();
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
   const state = {
@@ -801,7 +808,7 @@ dialog.pw .btn-row { margin-top: 12px; }
       if (!state.account && !state.bills.length && !state.expenses.length) {
         banner.innerHTML = '<span>Welcome. Tap <b>Restore</b> to load a backup file, or set your starting balance to begin.</span>';
       } else if (days === null || days >= 7) {
-        banner.innerHTML = `<span>Your data is saved on this phone only. ${days === null ? "You haven't made a backup yet." : `Last backup was ${days} days ago.`}</span><button type="button" id="bannerBackup">Back up now</button>`;
+        banner.innerHTML = `<span>Your data is saved on this ${DEVICE} only. ${days === null ? "You haven't made a backup yet." : `Last backup was ${days} days ago.`}</span><button type="button" id="bannerBackup">Back up now</button>`;
         $("bannerBackup").onclick = doBackup;
       } else banner.hidden = true;
     } else if (hasExamples) {
@@ -1895,7 +1902,7 @@ dialog.pw .btn-row { margin-top: 12px; }
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(snapshot())); }
-    catch { toast("Couldn't save on this phone. Storage may be full. Make a backup now."); }
+    catch { toast(`Couldn't save on this ${DEVICE}. Storage may be full. Make a backup now.`); }
   }
   function applyData(d) {
     COLLS.forEach(c => { state[c] = Array.isArray(d[c]) ? d[c] : []; });
@@ -2002,7 +2009,7 @@ dialog.pw .btn-row { margin-top: 12px; }
     }
     if (!Array.isArray(d.expenses)) { toast("That file isn't a Pocket Ledger backup."); return; }
     const has = state.expenses.length || state.bills.length || state.account;
-    if (has && !confirm(`Replace everything on this phone with the backup from ${String(d.exportedAt || "").slice(0, 10) || "that file"}?`)) return;
+    if (has && !confirm(`Replace everything on this ${DEVICE} with the backup from ${String(d.exportedAt || "").slice(0, 10) || "that file"}?`)) return;
     applyData(d); save();
     try { localStorage.setItem(KEY + ".lastBackup", new Date().toISOString()); } catch {}
     state.month = monthKey(todayStr()); render(); autopost();
