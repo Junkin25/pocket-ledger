@@ -76,7 +76,7 @@ Instead of typing each item, you can fill in a spreadsheet and import it all at 
 | Name | e.g. Rent |
 | Type | **Bill**, **Income** or **Savings** |
 | Amount | e.g. 1200.00 (take-home amount for paychecks) |
-| Category | Groceries, Dining, Transport, Housing, Utilities, Health, Fun, Shopping, Card payments, Subscriptions, Timeshare, Home or Other (blank for Income and Savings) |
+| Category | One of your categories, such as Housing or Utilities (blank for Income and Savings). Add any new ones in the app first; unknown names go to Other. |
 | Repeats | **Monthly** or **Weekly** |
 | Day | 1–31 for monthly, or a weekday like **Friday** for weekly |
 | Autopay | **Yes** if it happens automatically, **No** for a reminder |
@@ -100,7 +100,14 @@ Each card then shows its payoff date and the interest left to pay.
 
 **Paying extra:** add a bill named something like "Extra card payment." Extra payments go to the highest-rate card first. When a card is paid off, its payment rolls over to the next card.
 
-### Step 6: Check it
+### Step 6 (optional): Make the categories yours
+Under **Add an expense**, tap **Edit categories** to:
+- **Add** a category (for example Pets or Kids), with its own color.
+- **Rename** one. Past entries and bills move to the new name.
+- **Change a color** by tapping its color square.
+- **Delete** one you don't use. Anything filed under it moves to Other.
+
+### Step 7: Check it
 - The balance at the top should match your bank.
 - Switch the chart to **Next 3 mo** to see your forecast. The low point warns you before money gets tight.
 - Tap **Settings** (under your balance) to choose your alert level and how far ahead to look (the default is below $500 within 7 days), and to turn rounding up on or off.

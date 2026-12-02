@@ -185,6 +185,11 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
 .bill-defs { display: flex; flex-direction: column; }
 .bill-def { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .bill-def .s { font-size: 12px; color: var(--muted); }
+.cat-edit-list { display: flex; flex-direction: column; gap: 6px; }
+.cat-edit-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.cat-edit-row input[type=color] { width: 40px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.cat-edit-row input:not([type=color]) { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 10px; width: 100%; min-width: 0; font-size: 16px; }
+.cat-edit-row .fixed { padding: 7px 10px; color: var(--muted); }
 .import-box { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .import-row { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
 .imp-list { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; max-height: 340px; overflow-y: auto; }
@@ -356,6 +361,18 @@ dialog.pw .btn-row { margin-top: 12px; }
         </div>
         <div class="label-sm" id="catLabel">Category</div>
         <div class="chips" id="catChips" role="group" aria-labelledby="catLabel"></div>
+        <button class="link-btn" type="button" id="editCatsBtn" style="margin:-6px 0 12px">Edit categories</button>
+        <div class="manage" id="catManager" hidden>
+          <div class="label-sm">Your categories</div>
+          <div class="cat-edit-list" id="catEditList"></div>
+          <div class="cat-edit-row">
+            <input type="color" id="newCatColor" value="#0b6e66" aria-label="Color for the new category">
+            <input id="newCatName" maxlength="30" placeholder="New category, like Pets">
+            <button class="act primary" type="button" id="addCatBtn">Add</button>
+          </div>
+          <div class="hint">Renaming a category updates past entries and bills too. Deleting one moves its entries to Other.</div>
+          <button class="btn-ghost" type="button" id="doneCatsBtn">Done</button>
+        </div>
         <div class="row2">
           <div class="field">
             <div class="date-head"><label class="label-sm" for="date">Date</label><span class="quickdates"><button type="button" class="link-btn" data-qd="0">Today</button><button type="button" class="link-btn" data-qd="-1">Yesterday</button></span></div>
@@ -588,28 +605,22 @@ dialog.pw .btn-row { margin-top: 12px; }
 
 <script>
 (function () {
-  const CATS = [
-    { key: "Groceries", c: "--c-groceries", budget: 450 },
-    { key: "Dining", c: "--c-dining", budget: 200 },
-    { key: "Transport", c: "--c-transport", budget: 180 },
-    { key: "Housing", c: "--c-housing", budget: 1400 },
-    { key: "Utilities", c: "--c-utilities", budget: 250 },
-    { key: "Health", c: "--c-health", budget: 100 },
-    { key: "Fun", c: "--c-fun", budget: 120 },
-    { key: "Shopping", c: "--c-shopping", budget: 150 },
-    { key: "Card payments", c: "--c-cards", budget: 500 },
-    { key: "Subscriptions", c: "--c-subs", budget: 175 },
-    { key: "Timeshare", c: "--c-timeshare", budget: 0 },
-    { key: "Home", c: "--c-home", budget: 0 },
-    { key: "Other", c: "--c-other", budget: 100 },
-  ];
+  // Categories: c is a CSS color (a theme variable for the built-in ones, a hex color for ones the user picks)
+  const DEFAULT_CATS = [
+    ["Groceries", "--c-groceries", "#2f8f5b"], ["Dining", "--c-dining", "#d9822b"], ["Transport", "--c-transport", "#3b6fc9"],
+    ["Housing", "--c-housing", "#7b5cc4"], ["Utilities", "--c-utilities", "#1b9aaa"], ["Health", "--c-health", "#d0506b"],
+    ["Fun", "--c-fun", "#c9a227"], ["Shopping", "--c-shopping", "#a8579e"], ["Card payments", "--c-cards", "#9a6b3a"],
+    ["Subscriptions", "--c-subs", "#5f8a2c"], ["Timeshare", "--c-timeshare", "#4a55a2"], ["Home", "--c-home", "#b5651d"],
+    ["Other", "--c-other", "#7d8a87"],
+  ].map(([key, v, hex]) => ({ key, c: `var(${v})`, hex, budget: 0 }));
+  let CATS = DEFAULT_CATS.map(c => ({ ...c }));
   const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const isExtra = e => !e.billId;
   // Bills (autopay and manual) are rounded up to the next whole dollar when paid (the extra goes to savings at the bank).
   // Income and savings transfers are never rounded.
   const isBillKind = b => b.kind !== "income" && b.kind !== "savings";
   const postedAmount = b => isBillKind(b) && state.prefs.roundUp ? Math.ceil(b.amount - 1e-9) : b.amount;
-  const catColor = k => (CATS.find(c => c.key === k) || CATS[CATS.length - 1]).c;
+  const catColor = k => (CATS.find(c => c.key === k) || CATS.find(c => c.key === "Other") || CATS[CATS.length - 1]).c;
   const money = n => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money0 = n => (n < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US");
   const pad = n => String(n).padStart(2, "0");
@@ -921,7 +932,7 @@ dialog.pw .btn-row { margin-top: 12px; }
       const d = r.spent - r.prev;
       const delta = !hasPrev ? "" : r.prev === 0 ? `<div class="delta">Nothing in ${monthName(prevMk, true)}</div>`
         : `<div class="delta ${d > 0.005 ? "up" : d < -0.005 ? "down" : ""}">${Math.abs(d) < 0.005 ? "Same as" : `${d > 0 ? "▲" : "▼"} ${money(Math.abs(d))} ${d > 0 ? "more than" : "less than"}`} ${monthName(prevMk, true)}</div>`;
-      return `<div class="cat" style="--cc: var(${r.c})">
+      return `<div class="cat" style="--cc: ${r.c}">
         <div class="name"><i></i>${esc(r.key)}</div>
         <div class="amt"><b>${money(r.spent)}</b> · ${share}%</div>
         <div class="track" role="img" aria-label="${esc(r.key)}: ${money(r.spent)}, ${share}% of spending"><div class="fill" style="width:${(r.spent / max) * 100}%"></div></div>
@@ -1027,7 +1038,7 @@ dialog.pw .btn-row { margin-top: 12px; }
     $("entries").innerHTML = sorted.map(e => {
       const [y, mo, d] = e.date.split("-").map(Number);
       const wd = new Date(y, mo - 1, d).toLocaleDateString("en-US", { weekday: "short" });
-      return `<div class="entry" style="--cc: var(${catColor(e.category)})">
+      return `<div class="entry" style="--cc: ${catColor(e.category)}">
         <div class="d"><b>${d}</b>${wd}</div>
         <div class="what"><div class="n">${esc(e.note || e.category)}</div>
           <div class="c"><i></i>${esc(e.category)}${e.billId ? '<span class="tag">Bill</span>' : ""}${e.pending ? '<span class="tag">Pending</span>' : ""}${e.example ? '<span class="tag">Example</span>' : ""}</div></div>
@@ -1220,7 +1231,7 @@ dialog.pw .btn-row { margin-top: 12px; }
       const d = parseD(due);
       const editing = state.payKey === key;
       const draft = editing && state.payDraft ? state.payDraft : { amount: postedAmount(b).toFixed(2), date: todayStr() };
-      return `<div class="entry bill ${paid ? "paid" : ""}" style="--cc: var(${catColor(b.category)})">
+      return `<div class="entry bill ${paid ? "paid" : ""}" style="--cc: ${catColor(b.category)}">
         <div class="d"><b>${d.getDate()}</b>${d.toLocaleDateString("en-US", { weekday: "short" })}</div>
         <div class="what"><div class="n">${esc(b.name)}</div>
           <div class="c"><i></i>${esc(b.category)} · ${scheduleText(b)}${b.autopay ? '<span class="tag">Autopay</span>' : ""}</div>${b.note ? `<div class="bnote">${esc(b.note)}</div>` : ""}</div>
@@ -1340,7 +1351,8 @@ dialog.pw .btn-row { margin-top: 12px; }
 
   // ---------- interactions ----------
   function buildChips() {
-    $("catChips").innerHTML = CATS.map(c => `<button type="button" class="chip" data-cat="${c.key}" aria-pressed="${c.key === state.category}" style="--cc: var(${c.c})"><i></i>${c.key}</button>`).join("");
+    if (!CATS.some(c => c.key === state.category)) state.category = CATS[0].key;
+    $("catChips").innerHTML = CATS.map(c => `<button type="button" class="chip" data-cat="${esc(c.key)}" aria-pressed="${c.key === state.category}" style="--cc: ${c.c}"><i></i>${esc(c.key)}</button>`).join("");
     $("catChips").onclick = ev => {
       const b = ev.target.closest(".chip"); if (!b) return;
       state.category = b.dataset.cat;
@@ -1828,7 +1840,8 @@ dialog.pw .btn-row { margin-top: 12px; }
   });
 
   // ----- Bills: manage -----
-  $("billCat").innerHTML = CATS.map(c => `<option value="${esc(c.key)}">${esc(c.key)}</option>`).join("");
+  const fillBillCats = () => { const v = $("billCat").value; $("billCat").innerHTML = CATS.map(c => `<option value="${esc(c.key)}">${esc(c.key)}</option>`).join(""); if (CATS.some(c => c.key === v)) $("billCat").value = v; };
+  fillBillCats();
   $("billWeekday").innerHTML = WD.map((w, i) => `<option value="${i}">${w}</option>`).join("");
   const syncFreq = () => { const wk = $("billFreq").value === "weekly"; $("dayField").hidden = wk; $("weekdayField").hidden = !wk; };
   $("billFreq").onchange = syncFreq;
@@ -1843,7 +1856,7 @@ dialog.pw .btn-row { margin-top: 12px; }
   function resetBillForm() {
     state.billEditing = null;
     $("billKind").value = "bill"; syncKind();
-    $("billName").value = ""; $("billAmount").value = ""; $("billNote").value = ""; $("billCat").value = "Utilities"; $("billFreq").value = "monthly";
+    $("billName").value = ""; $("billAmount").value = ""; $("billNote").value = ""; $("billCat").value = CATS.some(c => c.key === "Utilities") ? "Utilities" : CATS[0].key; $("billFreq").value = "monthly";
     $("billDay").value = ""; $("billWeekday").value = "5"; $("billAutopay").checked = false;
     $("billFormTitle").textContent = "Add a bill or payday"; $("saveBill").textContent = "Add"; $("cancelBillEdit").hidden = true;
     syncFreq();
@@ -1920,7 +1933,7 @@ dialog.pw .btn-row { margin-top: 12px; }
   const KEY = "pocketLedger.v1", COLLS = ["expenses", "income", "transfers", "bills", "debts", "charges"];
   const lastBackup = () => { try { return localStorage.getItem(KEY + ".lastBackup"); } catch { return null; } };
   function snapshot() {
-    const o = { app: "Pocket Ledger", version: 1, exportedAt: new Date().toISOString(), account: state.account, alerts: state.alerts, prefs: state.prefs };
+    const o = { app: "Pocket Ledger", version: 1, exportedAt: new Date().toISOString(), account: state.account, alerts: state.alerts, prefs: state.prefs, categories: CATS.map(c => ({ key: c.key, color: c.c, hex: c.hex })) };
     COLLS.forEach(c => { o[c] = state[c] || []; });
     return o;
   }
@@ -1933,6 +1946,13 @@ dialog.pw .btn-row { margin-top: 12px; }
     state.bills = state.bills.filter(validBill).map(b => ({ ...b, start: /^\d{4}-\d{2}-\d{2}$/.test(b.start || "") ? b.start : todayStr() }));
     const a = d.account;
     state.account = a && typeof a.start === "number" && /^\d{4}-\d{2}-\d{2}$/.test(a.asOf || "") ? { start: a.start, asOf: a.asOf, setAt: a.setAt || null } : null;
+    // Categories: use the saved list if there is one; Other is always kept
+    if (Array.isArray(d.categories) && d.categories.length) {
+      CATS = d.categories.filter(c => c && typeof c.key === "string" && c.key.trim())
+        .map(c => ({ key: c.key, c: /^var\(--c-[a-z]+\)$|^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : (c.hex || "#7d8a87"), hex: /^#[0-9a-f]{6}$/i.test(c.hex || "") ? c.hex : "#7d8a87", budget: 0 }));
+      if (!CATS.some(c => c.key === "Other")) CATS.push({ ...DEFAULT_CATS[DEFAULT_CATS.length - 1] });
+    } else CATS = DEFAULT_CATS.map(c => ({ ...c }));
+    if (typeof buildChips === "function" && $("catChips")) { buildChips(); fillBillCats(); }
     // Data saved before this setting existed was always rounded up
     state.prefs = { roundUp: d.prefs && typeof d.prefs.roundUp === "boolean" ? d.prefs.roundUp : true };
     if (d.alerts && typeof d.alerts.lowBalance === "number") state.alerts = { lowBalance: d.alerts.lowBalance, lookaheadDays: Number(d.alerts.lookaheadDays) || 7 };
@@ -2041,6 +2061,59 @@ dialog.pw .btn-row { margin-top: 12px; }
     state.month = monthKey(todayStr()); render(); autopost();
     toast(`Restored ${d.expenses.length} expenses, ${(d.bills || []).length} bills and paydays`);
   };
+
+  // ----- Custom categories -----
+  function refreshCats() { buildChips(); fillBillCats(); renderCatEditor(); render(); }
+  function renderCatEditor() {
+    if ($("catManager").hidden) return;
+    const count = k => state.expenses.filter(e => e.category === k).length + state.bills.filter(b => b.category === k).length;
+    $("catEditList").innerHTML = CATS.map((c, i) => `<div class="cat-edit-row">
+        <input type="color" value="${esc(c.hex || "#7d8a87")}" data-catcolor="${i}" aria-label="Color for ${esc(c.key)}">
+        ${c.key === "Other" ? `<div class="fixed">Other <span class="hint">(always kept)</span></div>` : `<input value="${esc(c.key)}" maxlength="30" data-catname="${i}" aria-label="Name of ${esc(c.key)}">`}
+        ${c.key === "Other" ? "<span></span>" : `<button class="del" type="button" data-catdel="${i}" aria-label="Delete ${esc(c.key)}" title="${count(c.key)} entries and bills use it">Delete</button>`}
+      </div>`).join("");
+  }
+  $("editCatsBtn").onclick = () => { const m = $("catManager"); m.hidden = !m.hidden; $("editCatsBtn").textContent = m.hidden ? "Edit categories" : "Close"; renderCatEditor(); };
+  $("doneCatsBtn").onclick = () => { $("catManager").hidden = true; $("editCatsBtn").textContent = "Edit categories"; };
+  const nameTaken = (name, except) => CATS.some((c, i) => i !== except && c.key.toLowerCase() === name.toLowerCase()) || ["income", "savings"].includes(name.toLowerCase());
+  $("addCatBtn").onclick = () => {
+    const name = $("newCatName").value.trim().replace(/\s+/g, " ");
+    if (!name) { toast("Type a name for the new category."); $("newCatName").focus(); return; }
+    if (nameTaken(name, -1)) { toast(`You already have a category called ${name}.`); return; }
+    const hex = $("newCatColor").value;
+    CATS.splice(CATS.findIndex(c => c.key === "Other"), 0, { key: name, c: hex, hex, budget: 0 });
+    $("newCatName").value = ""; save(); refreshCats(); toast(`Added ${name}`);
+  };
+  $("newCatName").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("addCatBtn").click(); } });
+  $("catEditList").addEventListener("change", ev => {
+    const col = ev.target.closest("[data-catcolor]"), nm = ev.target.closest("[data-catname]");
+    if (col) { const c = CATS[Number(col.dataset.catcolor)]; c.hex = col.value; c.c = col.value; save(); buildChips(); render(); return; }
+    if (nm) {
+      const i = Number(nm.dataset.catname), old = CATS[i].key, name = nm.value.trim().replace(/\s+/g, " ");
+      if (!name || name === old) { nm.value = old; return; }
+      if (nameTaken(name, i)) { toast(`You already have a category called ${name}.`); nm.value = old; return; }
+      CATS[i].key = name;
+      // Carry the new name to everything filed under the old one
+      state.expenses.forEach(e => { if (e.category === old) e.category = name; });
+      state.bills.forEach(b => { if (b.category === old) b.category = name; });
+      if (state.category === old) state.category = name;
+      save(); refreshCats(); toast(`Renamed ${old} to ${name}`);
+    }
+  });
+  $("catEditList").addEventListener("click", ev => {
+    const del = ev.target.closest("[data-catdel]"); if (!del) return;
+    const i = Number(del.dataset.catdel), k = CATS[i].key;
+    if (!del.classList.contains("confirm")) {
+      del.classList.add("confirm"); del.textContent = "Confirm";
+      setTimeout(() => { if (del.isConnected) { del.classList.remove("confirm"); del.textContent = "Delete"; } }, 4000);
+      return;
+    }
+    let moved = 0;
+    state.expenses.forEach(e => { if (e.category === k) { e.category = "Other"; moved++; } });
+    state.bills.forEach(b => { if (b.category === k) { b.category = "Other"; moved++; } });
+    CATS.splice(i, 1);
+    save(); refreshCats(); toast(moved ? `Deleted ${k}. ${moved} ${moved === 1 ? "item" : "items"} moved to Other.` : `Deleted ${k}`);
+  });
 
   // ----- Import bills from a spreadsheet (CSV) -----
   const TEMPLATE_CSV = [
