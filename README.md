@@ -1,0 +1,137 @@
+# Pocket Ledger
+
+A simple money tracker for your checking account. See your balance today, what's coming up, and where it's heading in the weeks ahead. Track bills, paydays, savings and credit card payoff.
+
+**Open the app:** https://junkin25.github.io/pocket-ledger/
+
+- Free, with no account or sign-up.
+- Your data is saved **only on your own device**. Nobody else can see it, including the person who shared this link.
+- Works offline once installed.
+
+---
+
+## 1. Install the app
+
+### Android (Chrome)
+1. Open the link above in **Chrome**.
+2. Tap **⋮** (top right), then **Install app**. On some phones it's **Add to Home screen**, then **Install**.
+3. Open Pocket Ledger from your home screen.
+
+### iPhone or iPad (Safari)
+1. Open the link in **Safari**. Other browsers on iPhone can't install apps.
+2. Tap the **Share** button (the square with an arrow).
+3. Scroll down, tap **Add to Home Screen**, then **Add**.
+
+### Windows or Mac: Google Chrome
+1. Open the link in Chrome.
+2. Click the **install icon** at the right end of the address bar, or go to **⋮ → Cast, save and share → Install page as app**.
+3. It opens in its own window and appears in your Start menu or Applications.
+
+### Windows or Mac: Microsoft Edge
+1. Open the link in Edge.
+2. Click **⋯ → Apps → Install this site as an app**.
+
+### Firefox or any other browser
+Just bookmark the link. Everything works, but it opens as a normal web page instead of an installed app.
+
+> **Each device keeps its own data.** Your phone and computer do not sync. Pick one main device to log on. To move your data to another device, see "Backups" below.
+
+---
+
+## 2. Set up your finances (about 15 minutes, once)
+
+Have your banking app open. Do these in order.
+
+### Step 1: Starting balance
+1. Tap **Set starting balance**.
+2. Enter what your bank shows **right now**, and today's date.
+
+Everything is tracked from this point forward. Don't try to enter past months.
+
+### Step 2: Paydays
+1. Tap **Manage bills & paydays**.
+2. Set **Type** to **Income (money in)**.
+3. Enter the name (for example "Paycheck"), your **take-home amount** (after taxes, not gross), and how often it comes: **Weekly** on a weekday, or **Monthly** on a date.
+4. Tick **Deposited automatically** so it adds itself on payday, then tap **Add**.
+
+Add any other regular income the same way.
+
+### Step 3: Bills
+In the same panel, with **Type** set to **Bill (money out)**, add every recurring bill: rent or mortgage, utilities, phone, internet, insurance, car payment, subscriptions, credit card payments.
+
+- **Autopay on:** your bank pays it automatically, and it's marked paid on its due date.
+- **Autopay off:** you pay it yourself. You'll get a reminder, then tap **Mark paid**. If a manual bill is due on a weekend, the reminder comes the Friday before.
+- **Note:** optional, for things like an account nickname or an interest rate. Never enter card or account numbers.
+- **Rounding:** bills are rounded up to the next dollar when paid.
+- **$0 bills:** use $0 for a card with no balance. It shows as "Nothing due."
+
+### Step 4: Savings (optional)
+1. Add your regular savings transfer with **Type** set to **Savings transfer**.
+2. Leave automatic **off** to get a reminder each time, with **Mark done** and **Skip** buttons. Turn it on if your bank moves the money for you.
+
+### Step 5: Credit cards (optional)
+1. In **Credit cards**, tap **Add card**.
+2. Enter the balance and interest rate (APR) from your latest statement, and choose the bill that pays it.
+
+Each card then shows its payoff date and the interest left to pay.
+
+**Paying extra:** add a bill named something like "Extra card payment." Extra payments go to the highest-rate card first. When a card is paid off, its payment rolls over to the next card.
+
+### Step 6: Check it
+- The balance at the top should match your bank.
+- Switch the chart to **Next 3 mo** to see your forecast. The low point warns you before money gets tight. The alert level is $500.
+
+---
+
+## 3. Everyday use (about a minute a day)
+
+| When this happens | Do this |
+|---|---|
+| You buy something | Type the amount, pick a category, press **Enter**. Use **Yesterday** if you forgot. |
+| You pay a manual bill | Tap **Mark paid** (change the amount if it was different). |
+| A paycheck arrives early | Tap **Got it early** under Deposits. |
+| You move money to savings | Tap **Mark done**, or **Skip** for that week. |
+| You order something that charges later | Add it, tap **Edit**, tick **Pending, not billed yet**. Tap **Paid** when it's charged. |
+| You use a credit card | In Credit cards, tap **Add purchase** on that card. |
+| Your card statement arrives | Tap **Update balance** on that card. |
+| A bill's amount or date changes | **Manage bills & paydays**, then **Edit** that bill. |
+| You made a mistake | Tap **Edit** or **Delete** on the entry. |
+| Once a week | Compare with your bank, and tap **Update balance** if it's off. |
+
+---
+
+## 4. Backups (important)
+
+Your data lives only in this app on this device. If you clear your browser data, reset or lose the device, it's gone unless you have a backup.
+
+### Make a backup (weekly)
+Tap **Back up** at the top.
+- **Phone:** choose **Drive** (or email it to yourself) from the share menu.
+- **Computer:** the file saves to your **Downloads** folder.
+
+The app reminds you if you haven't backed up in 7 days.
+
+### Restore a backup, or move to a new device
+1. Install the app on the new device.
+2. Get the backup file onto it.
+3. Tap **Restore** and pick the file.
+
+Restore **replaces** everything on that device with the backup.
+
+**Never share your backup file.** It contains all your financial entries.
+
+---
+
+## 5. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| No "Install app" option | Use Chrome or Edge (Safari on iPhone), and make sure the address starts with `https://`. |
+| My entries disappeared | Browser data was cleared. Tap **Restore** with your latest backup. |
+| Phone and computer show different numbers | They don't sync. Pick one main device, or move data with Back up and Restore. |
+| Balance doesn't match the bank | Check for pending purchases, then tap **Update balance** with your bank's current balance. |
+| An autopay bill shows on the wrong day | Edit the bill's day under **Manage bills & paydays**. |
+
+---
+
+*Your data is stored only in your browser on your device. This site never receives or saves it.*
