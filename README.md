@@ -79,7 +79,8 @@ Each card then shows its payoff date and the interest left to pay.
 
 ### Step 6: Check it
 - The balance at the top should match your bank.
-- Switch the chart to **Next 3 mo** to see your forecast. The low point warns you before money gets tight. The alert level is $500.
+- Switch the chart to **Next 3 mo** to see your forecast. The low point warns you before money gets tight.
+- Tap **Alert settings** (under your balance) to choose your alert level and how far ahead to look. The default is below $500 within 7 days.
 
 ---
 
