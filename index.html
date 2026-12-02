@@ -185,6 +185,15 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
 .bill-defs { display: flex; flex-direction: column; }
 .bill-def { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .bill-def .s { font-size: 12px; color: var(--muted); }
+.import-box { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.import-row { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.imp-list { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; max-height: 340px; overflow-y: auto; }
+.imp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 10px; border-top: 1px solid var(--line); font-size: 14px; }
+.imp:first-child { border-top: 0; }
+.imp .s { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.imp.bad .s { color: var(--bad); }
+.imp.skip { opacity: .6; }
+.imp .amt { font-family: var(--f-mono); white-space: nowrap; }
 .date-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
 /* Form panels: stack the two fields when the panel is narrow so labels and date inputs never collide */
 .slip { container-type: inline-size; }
@@ -477,6 +486,15 @@ dialog.pw .btn-row { margin-top: 12px; }
         <h2><span id="billsTitle">Bills</span> <button class="link-btn" type="button" id="manageBillsBtn">Manage bills &amp; paydays</button></h2>
         <div class="bills-head" id="billsHead"></div>
         <div class="manage" id="billManager" hidden>
+          <div class="import-box">
+            <div class="import-row">
+              <button class="link-btn" type="button" id="importBillsBtn">Import from spreadsheet</button>
+              <button class="link-btn" type="button" id="billTemplateBtn">Get the template</button>
+              <input type="file" id="importBillsFile" accept=".csv,text/csv,text/plain" hidden>
+            </div>
+            <div class="hint">Fill in the template in Excel or Google Sheets, save it as CSV, then import it. Bills are added to what you have; nothing is replaced.</div>
+            <div id="importPreview" hidden></div>
+          </div>
           <div class="label-sm" id="billFormTitle">Add a bill</div>
           <div class="bill-fields">
             <div class="field">
@@ -2014,6 +2032,112 @@ dialog.pw .btn-row { margin-top: 12px; }
     try { localStorage.setItem(KEY + ".lastBackup", new Date().toISOString()); } catch {}
     state.month = monthKey(todayStr()); render(); autopost();
     toast(`Restored ${d.expenses.length} expenses, ${(d.bills || []).length} bills and paydays`);
+  };
+
+  // ----- Import bills from a spreadsheet (CSV) -----
+  const TEMPLATE_CSV = [
+    "Name,Type,Amount,Category,Repeats,Day,Autopay,Note",
+    "Paycheck,Income,1500.00,,Weekly,Friday,Yes,Take-home pay",
+    "Rent,Bill,1200.00,Housing,Monthly,1,No,",
+    "Electric,Bill,140.00,Utilities,Monthly,18,Yes,",
+    "Phone,Bill,85.00,Utilities,Monthly,22,Yes,",
+    "Streaming,Bill,17.99,Subscriptions,Monthly,9,Yes,",
+    "Credit card,Bill,150.00,Card payments,Monthly,25,Yes,Interest rate 22.99%",
+    "Weekly savings,Savings,100.00,,Weekly,Friday,No,",
+  ].join("\r\n") + "\r\n";
+  $("billTemplateBtn").onclick = () => {
+    const file = new File([TEMPLATE_CSV], "pocket-ledger-bills-template.csv", { type: "text/csv" });
+    const url = URL.createObjectURL(file), a = document.createElement("a");
+    a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast("Template saved to your Downloads. Replace the example rows with your own.");
+  };
+  // Parse CSV text (quoted fields, commas or semicolons, any line endings)
+  function parseCSV(text) {
+    text = text.replace(/^﻿/, "");
+    const first = text.split(/\r?\n/)[0] || "", sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ";" : ",";
+    const rows = []; let row = [], f = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === sep) { row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+      else f += c;
+    }
+    if (f !== "" || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(r => r.some(v => v.trim() !== ""));
+  }
+  const yes = v => /^(y|yes|true|1|x|auto|automatic|autopay|on)$/i.test(String(v).trim());
+  function rowToBill(get) {
+    const errs = [];
+    const name = get("name").trim();
+    if (!name) errs.push("missing a name");
+    const t = get("type").trim().toLowerCase();
+    const kind = /^(income|pay|paycheck|deposit|in)/.test(t) ? "income" : /^sav/.test(t) ? "savings" : !t || /^(bill|expense|out|payment)/.test(t) ? "bill" : null;
+    if (!kind) errs.push(`type "${get("type")}" should be Bill, Income or Savings`);
+    const rawAmt = get("amount").replace(/[$,\s]/g, "").replace(/^\((.*)\)$/, "$1");
+    const amount = Math.round(parseFloat(rawAmt) * 100) / 100;
+    if (!rawAmt || !isFinite(amount) || amount < 0) errs.push("amount should be a number, like 120.00");
+    const r = get("repeats").trim().toLowerCase();
+    const freq = !r || /^month/.test(r) ? "monthly" : /^week/.test(r) ? "weekly" : null;
+    if (!freq) errs.push(`repeats "${get("repeats")}" should be Monthly or Weekly`);
+    const dRaw = get("day").trim();
+    let day = null;
+    if (freq === "weekly") {
+      const k = dRaw.slice(0, 3).toLowerCase(), idx = WD.findIndex(w => w.slice(0, 3).toLowerCase() === k);
+      day = idx >= 0 ? idx : /^[0-6]$/.test(dRaw) ? Number(dRaw) : null;
+      if (day === null) errs.push(`day "${dRaw}" should be a weekday, like Friday`);
+    } else if (freq === "monthly") {
+      const n = parseInt(dRaw, 10);
+      day = n >= 1 && n <= 31 ? n : null;
+      if (day === null) errs.push(`day "${dRaw}" should be a day of the month, 1 to 31`);
+    }
+    const cRaw = get("category").trim();
+    const cat = CATS.find(c => c.key.toLowerCase() === cRaw.toLowerCase());
+    const category = kind === "income" ? "Income" : kind === "savings" ? "Savings" : cat ? cat.key : "Other";
+    const bill = errs.length ? null : { kind, name, amount, category, freq, day, autopay: yes(get("autopay")), note: get("note").trim() };
+    return { bill, errs, catNote: kind === "bill" && cRaw && !cat ? `category "${cRaw}" isn't one of the app's, so it's filed under Other` : "" };
+  }
+  let pendingImport = [];
+  $("importBillsBtn").onclick = () => $("importBillsFile").click();
+  $("importBillsFile").onchange = async ev => {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = "";
+    if (!f) return;
+    const box = $("importPreview");
+    if (/\.xlsx?$/i.test(f.name)) { box.hidden = false; box.innerHTML = '<div class="form-msg err">That\'s an Excel file. In Excel use File → Save As → CSV, or in Google Sheets File → Download → CSV, then import the .csv file.</div>'; return; }
+    const rows = parseCSV(await f.text());
+    if (rows.length < 2) { box.hidden = false; box.innerHTML = '<div class="form-msg err">No bills found. Keep the header row (Name, Type, Amount, …) and put one bill on each row below it.</div>'; return; }
+    const head = rows[0].map(h => h.trim().toLowerCase());
+    const col = (...names) => head.findIndex(h => names.some(n => h === n || h.startsWith(n)));
+    const C = { name: col("name", "bill"), type: col("type", "kind"), amount: col("amount", "amt", "cost"), category: col("category", "cat"), repeats: col("repeats", "frequency", "freq", "how often"), day: col("day", "due"), autopay: col("autopay", "auto"), note: col("note", "notes") };
+    if (C.name < 0 || C.amount < 0) { box.hidden = false; box.innerHTML = '<div class="form-msg err">The first row needs column names. At least <b>Name</b> and <b>Amount</b> are required. Tap "Get the template" to see the layout.</div>'; return; }
+    const have = new Set(state.bills.map(b => `${b.name.trim().toLowerCase()}|${b.amount}`));
+    pendingImport = [];
+    const items = rows.slice(1).map((r, i) => {
+      const get = k => (C[k] >= 0 ? r[C[k]] || "" : "");
+      const res = rowToBill(get), line = i + 2;
+      if (!res.bill) return `<div class="imp bad"><div>${esc(get("name") || "(no name)")}</div><div class="amt">${esc(get("amount"))}</div><div class="s">Row ${line}: skipped, ${esc(res.errs.join("; "))}</div></div>`;
+      const b = res.bill, key = `${b.name.toLowerCase()}|${b.amount}`;
+      if (have.has(key)) return `<div class="imp skip"><div>${esc(b.name)}</div><div class="amt">${money(b.amount)}</div><div class="s">Row ${line}: already in your bills, skipped</div></div>`;
+      have.add(key); pendingImport.push(b);
+      const what = b.kind === "income" ? "Income" : b.kind === "savings" ? "To savings" : b.category;
+      return `<div class="imp"><div>${esc(b.name)}</div><div class="amt">${b.kind === "income" ? "+" : ""}${money(b.amount)}</div><div class="s">${esc(what)} · ${esc(scheduleText(b))}${b.autopay ? " · Autopay" : ""}${res.catNote ? ` · ${esc(res.catNote)}` : ""}</div></div>`;
+    });
+    const n = pendingImport.length, bad = items.filter(h => h.includes("imp bad")).length;
+    box.hidden = false;
+    box.innerHTML = `<div class="label-sm">${n ? `Ready to add ${n} ${n === 1 ? "item" : "items"}` : "Nothing new to add"}${bad ? ` · ${bad} ${bad === 1 ? "row needs" : "rows need"} fixing` : ""}</div>
+      <div class="imp-list">${items.join("")}</div>
+      <div class="btn-row">${n ? `<button class="btn-primary" type="button" id="importConfirm">Add ${n} ${n === 1 ? "item" : "items"}</button>` : ""}<button class="btn-ghost" type="button" id="importCancel">${n ? "Cancel" : "Close"}</button></div>`;
+    $("importCancel").onclick = () => { pendingImport = []; box.hidden = true; box.innerHTML = ""; };
+    if (n) $("importConfirm").onclick = () => {
+      const t = todayStr(), now = new Date().toISOString();
+      pendingImport.forEach(b => state.bills.push({ id: "imp-" + Math.random().toString(36).slice(2, 10), ...b, start: t, createdAt: now }));
+      const added = pendingImport.length; pendingImport = [];
+      box.hidden = true; box.innerHTML = "";
+      save(); render(); autopost();
+      toast(`Added ${added} ${added === 1 ? "item" : "items"} from your spreadsheet`);
+    };
   };
 
   // ---------- boot (stored on this device) ----------

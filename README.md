@@ -65,6 +65,29 @@ In the same panel, with **Type** set to **Bill (money out)**, add every recurrin
 - **Rounding:** bills are rounded up to the next dollar when paid.
 - **$0 bills:** use $0 for a card with no balance. It shows as "Nothing due."
 
+### Shortcut: import Steps 2–4 from a spreadsheet
+Instead of typing each item, you can fill in a spreadsheet and import it all at once.
+
+1. Get the template: tap **Manage bills & paydays → Get the template**, or download [bills-template.csv](https://junkin25.github.io/pocket-ledger/bills-template.csv).
+2. Open it in Excel or Google Sheets. Replace the example rows with your own, one bill, payday or savings transfer per row:
+
+| Column | What to enter |
+|---|---|
+| Name | e.g. Rent |
+| Type | **Bill**, **Income** or **Savings** |
+| Amount | e.g. 1200.00 (take-home amount for paychecks) |
+| Category | Groceries, Dining, Transport, Housing, Utilities, Health, Fun, Shopping, Card payments, Subscriptions, Timeshare, Home or Other (blank for Income and Savings) |
+| Repeats | **Monthly** or **Weekly** |
+| Day | 1–31 for monthly, or a weekday like **Friday** for weekly |
+| Autopay | **Yes** if it happens automatically, **No** for a reminder |
+| Note | Optional |
+
+3. Save it as **CSV**. In Excel: **File → Save As → CSV**. In Google Sheets: **File → Download → Comma-separated values (.csv)**.
+4. In the app, tap **Manage bills & paydays → Import from spreadsheet** and pick the file.
+5. Check the preview. Rows with a problem are listed with what to fix, and bills you already have are skipped. Tap **Add** to finish.
+
+Importing only adds items. It never removes or replaces anything.
+
 ### Step 4: Savings (optional)
 1. Add your regular savings transfer with **Type** set to **Savings transfer**.
 2. Leave automatic **off** to get a reminder each time, with **Mark done** and **Skip** buttons. Turn it on if your bank moves the money for you.
