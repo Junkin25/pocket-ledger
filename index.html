@@ -1,10 +1,9 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>Pocket Ledger</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b6e66">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -197,6 +196,13 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
 .tag.save { border-color: var(--good); color: var(--good); }
 .cat-mode { margin: -4px 0 14px; }
 .backup-row { display: flex; gap: 16px; align-items: center; }
+dialog.pw { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); padding: 20px; width: min(92vw, 380px); }
+dialog.pw::backdrop { background: rgb(0 0 0 / .45); }
+dialog.pw h3 { font-family: var(--f-display); font-weight: 500; font-size: 19px; margin: 0 0 6px; }
+dialog.pw p { font-size: 14px; color: var(--muted); margin: 0 0 12px; }
+dialog.pw .field { margin-bottom: 10px; }
+dialog.pw .field input { font-size: 16px; }
+dialog.pw .btn-row { margin-top: 12px; }
 .backup-row .link-btn { min-height: 36px; }
 .debts { display: flex; flex-direction: column; gap: 14px; }
 .debt { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
@@ -307,7 +313,8 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
   @keyframes rise { from { transform: translate(-50%, 8px); opacity: 0; } }
 }
 </style>
-
+</head>
+<body>
 <div class="wrap">
   <header>
     <div>
@@ -322,7 +329,7 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
     <div class="backup-row">
       <button class="link-btn" type="button" id="backupBtn">Back up</button>
       <button class="link-btn" type="button" id="restoreBtn">Restore</button>
-      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+      <input type="file" id="restoreFile" accept=".txt,.json,text/plain,application/json" hidden>
     </div>
   </header>
 
@@ -1859,14 +1866,79 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
     state.account = a && typeof a.start === "number" && /^\d{4}-\d{2}-\d{2}$/.test(a.asOf || "") ? { start: a.start, asOf: a.asOf, setAt: a.setAt || null } : null;
     if (d.alerts && typeof d.alerts.lowBalance === "number") state.alerts = { lowBalance: d.alerts.lowBalance, lookaheadDays: Number(d.alerts.lookaheadDays) || 7 };
   }
-  function doBackup() {
-    const json = JSON.stringify(snapshot(), null, 1);
-    const name = `pocket-ledger-backup-${todayStr()}.json`;
-    const file = new File([json], name, { type: "application/json" });
-    const done = () => { try { localStorage.setItem(KEY + ".lastBackup", new Date().toISOString()); } catch {} render(); toast("Backup saved. Keep it somewhere safe, like Google Drive."); };
-    // On phones, offer the share sheet (Drive, email, Files); otherwise download the file
+  // ----- Password-protected backups (AES-GCM, key from the password with PBKDF2) -----
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const unb64 = str => Uint8Array.from(atob(str), ch => ch.charCodeAt(0));
+  async function keyFrom(password, salt, iter) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function encrypt(text, password) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), iter = 250000;
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyFrom(password, salt, iter), new TextEncoder().encode(text));
+    return JSON.stringify({ app: "Pocket Ledger", encrypted: true, v: 1, kdf: "PBKDF2-SHA256", iter, salt: b64(salt), iv: b64(iv), data: b64(ct) });
+  }
+  async function decrypt(o, password) {
+    const key = await keyFrom(password, unb64(o.salt), o.iter);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(o.iv) }, key, unb64(o.data));
+    return new TextDecoder().decode(pt);
+  }
+  // A small password dialog. mode "new" asks twice; resolves with the password, "" for no password, or null if cancelled.
+  function askPassword(mode) {
+    return new Promise(resolve => {
+      const dlg = document.createElement("dialog"); dlg.className = "pw";
+      dlg.innerHTML = mode === "new" ? `
+        <h3>Protect this backup</h3>
+        <p>Choose a password. You'll need it to restore. If you forget it, the backup can't be opened by anyone, including you.</p>
+        <div class="field"><label class="label-sm" for="pw1">Password</label><input id="pw1" type="password" autocomplete="new-password"></div>
+        <div class="field"><label class="label-sm" for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password"></div>
+        <div class="form-msg" id="pwMsg" role="status"></div>
+        <div class="btn-row"><button class="btn-primary" type="button" id="pwOk">Save backup</button><button class="btn-ghost" type="button" id="pwCancel">Cancel</button></div>
+        <button class="link-btn" type="button" id="pwNone" style="margin-top:12px">Save without a password</button>` : `
+        <h3>Enter backup password</h3>
+        <p>This backup is password protected.</p>
+        <div class="field"><label class="label-sm" for="pw1">Password</label><input id="pw1" type="password" autocomplete="current-password"></div>
+        <div class="form-msg" id="pwMsg" role="status"></div>
+        <div class="btn-row"><button class="btn-primary" type="button" id="pwOk">Restore</button><button class="btn-ghost" type="button" id="pwCancel">Cancel</button></div>`;
+      document.body.appendChild(dlg);
+      const close = v => { dlg.close(); dlg.remove(); resolve(v); };
+      const msg = t => { const m = dlg.querySelector("#pwMsg"); m.textContent = t; m.className = "form-msg err"; };
+      dlg.querySelector("#pwOk").onclick = () => {
+        const p1 = dlg.querySelector("#pw1").value;
+        if (mode === "new") {
+          if (p1.length < 6) return msg("Use at least 6 characters.");
+          if (p1 !== dlg.querySelector("#pw2").value) return msg("The two passwords don't match.");
+        } else if (!p1) return msg("Enter the password.");
+        close(p1);
+      };
+      dlg.querySelector("#pwCancel").onclick = () => close(null);
+      const none = dlg.querySelector("#pwNone"); if (none) none.onclick = () => close("");
+      dlg.addEventListener("cancel", e => { e.preventDefault(); close(null); });
+      dlg.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); dlg.querySelector("#pwOk").click(); } });
+      dlg.showModal(); dlg.querySelector("#pw1").focus();
+    });
+  }
+
+  async function doBackup() {
+    const password = await askPassword("new");
+    if (password === null) return;
+    let text = JSON.stringify(snapshot(), null, 1);
+    if (password) {
+      try { text = await encrypt(text, password); }
+      catch { toast("Couldn't encrypt on this device. Try again."); return; }
+    }
+    // Saved as .txt: Android only allows sharing certain file types, and .json is not one of them (the content is still JSON)
+    const name = `pocket-ledger-backup-${todayStr()}.txt`;
+    const file = new File([text], name, { type: "text/plain" });
+    let shared = false;
+    const done = () => {
+      try { localStorage.setItem(KEY + ".lastBackup", new Date().toISOString()); } catch {}
+      render();
+      toast((shared ? "Backup sent. Check that it landed in your Drive or Dropbox." : "Backup saved to your Downloads folder.") + (password ? " It's password protected." : ""));
+    };
+    // On phones, offer the share sheet (Drive, Dropbox, email); otherwise download the file
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: "Pocket Ledger backup" }).then(done).catch(err => { if (err && err.name !== "AbortError") download(); });
+      navigator.share({ files: [file], title: "Pocket Ledger backup" }).then(() => { shared = true; done(); }).catch(err => { if (err && err.name !== "AbortError") download(); });
     } else download();
     function download() {
       const url = URL.createObjectURL(file), a = document.createElement("a");
@@ -1879,16 +1951,24 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
   $("restoreFile").onchange = async ev => {
     const f = ev.target.files && ev.target.files[0]; ev.target.value = "";
     if (!f) return;
-    try {
-      const d = JSON.parse(await f.text());
-      if (!d || d.app !== "Pocket Ledger" || !Array.isArray(d.expenses)) { toast("That file isn't a Pocket Ledger backup."); return; }
-      const has = state.expenses.length || state.bills.length || state.account;
-      if (has && !confirm(`Replace everything on this phone with the backup from ${String(d.exportedAt || "").slice(0, 10) || "that file"}?`)) return;
-      applyData(d); save();
-      try { localStorage.setItem(KEY + ".lastBackup", new Date().toISOString()); } catch {}
-      state.month = monthKey(todayStr()); render(); autopost();
-      toast(`Restored ${d.expenses.length} expenses, ${(d.bills || []).length} bills and paydays`);
-    } catch { toast("Couldn't read that file. Pick the .json backup file."); }
+    let d;
+    try { d = JSON.parse(await f.text()); } catch { toast("Couldn't read that file. Pick a pocket-ledger-backup file."); return; }
+    if (!d || d.app !== "Pocket Ledger") { toast("That file isn't a Pocket Ledger backup."); return; }
+    if (d.encrypted) {
+      for (;;) {
+        const pw = await askPassword("open");
+        if (pw === null) return;
+        try { d = JSON.parse(await decrypt(d, pw)); break; }
+        catch { toast("Wrong password. Try again."); }
+      }
+    }
+    if (!Array.isArray(d.expenses)) { toast("That file isn't a Pocket Ledger backup."); return; }
+    const has = state.expenses.length || state.bills.length || state.account;
+    if (has && !confirm(`Replace everything on this phone with the backup from ${String(d.exportedAt || "").slice(0, 10) || "that file"}?`)) return;
+    applyData(d); save();
+    try { localStorage.setItem(KEY + ".lastBackup", new Date().toISOString()); } catch {}
+    state.month = monthKey(todayStr()); render(); autopost();
+    toast(`Restored ${d.expenses.length} expenses, ${(d.bills || []).length} bills and paydays`);
   };
 
   // ---------- boot (stored on this device) ----------
