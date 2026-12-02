@@ -429,7 +429,7 @@ dialog.pw .btn-row { margin-top: 12px; }
             <div class="hint" id="balSub"></div>
           </div>
           <div class="bal-side" id="balSide"></div>
-          <div class="bal-links"><button class="link-btn" type="button" id="editBalBtn">Set starting balance</button><button class="link-btn" type="button" id="alertBtn">Alert settings</button></div>
+          <div class="bal-links"><button class="link-btn" type="button" id="editBalBtn">Set starting balance</button><button class="link-btn" type="button" id="alertBtn">Settings</button></div>
         </div>
         <div class="bal-editor" id="alertEditor" hidden>
           <div class="bal-fields">
@@ -442,9 +442,10 @@ dialog.pw .btn-row { margin-top: 12px; }
               <select id="alertDays"><option value="3">3 days</option><option value="7">7 days</option><option value="10">10 days</option><option value="14">14 days</option><option value="21">21 days</option><option value="30">30 days</option></select>
             </div>
           </div>
+          <label class="check"><input type="checkbox" id="prefRound"> <span>Round up to the next dollar. Turn on if your bank rounds up purchases and bills and moves the change to savings.</span></label>
           <div class="hint">The "Needs attention" box warns you when your forecast balance, with scheduled bills and paydays, will drop below this amount within the look-ahead window.</div>
           <div class="btn-row">
-            <button class="btn-primary" type="button" id="saveAlert">Save alert</button>
+            <button class="btn-primary" type="button" id="saveAlert">Save settings</button>
             <button class="btn-ghost" type="button" id="cancelAlert">Cancel</button>
           </div>
           <div class="form-msg" id="alertMsg" role="status"></div>
@@ -607,7 +608,7 @@ dialog.pw .btn-row { margin-top: 12px; }
   // Bills (autopay and manual) are rounded up to the next whole dollar when paid (the extra goes to savings at the bank).
   // Income and savings transfers are never rounded.
   const isBillKind = b => b.kind !== "income" && b.kind !== "savings";
-  const postedAmount = b => isBillKind(b) ? Math.ceil(b.amount - 1e-9) : b.amount;
+  const postedAmount = b => isBillKind(b) && state.prefs.roundUp ? Math.ceil(b.amount - 1e-9) : b.amount;
   const catColor = k => (CATS.find(c => c.key === k) || CATS[CATS.length - 1]).c;
   const money = n => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money0 = n => (n < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US");
@@ -655,6 +656,7 @@ dialog.pw .btn-row { margin-top: 12px; }
     payKey: null, payDraft: null, billEditing: null,
     editKey: null, editDraft: null, // the entry being edited: "collection|id"
     alerts: { lowBalance: 500, lookaheadDays: 7 },
+    prefs: { roundUp: true }, // round bills and purchases up to the next dollar (for banks with a round-up savings feature)
     catMode: (() => { try { const v = localStorage.getItem("catMode"); return ["extra", "bills", "all"].includes(v) ? v : "extra"; } catch { return "extra"; } })(),
     balRange: (() => { try { const v = localStorage.getItem("balRange"); return ["p6", "p3", "month", "n3", "n6"].includes(v) ? v : "month"; } catch { return "month"; } })(),
     budgets: Object.fromEntries(CATS.map(c => [c.key, c.budget])),
@@ -866,6 +868,7 @@ dialog.pw .btn-row { margin-top: 12px; }
       <div class="stat"><span class="label-sm">Extra vs. ${monthName(prevMk, true)}</span><span class="v">${prevAny ? (diff > 0 ? "+" : diff < 0 ? "−" : "") + money(Math.abs(diff)) : "—"}</span><span class="h">${prevAny ? (diff > 0 ? "more" : diff < 0 ? "less" : "same") + (isCur ? ` than by ${monthName(prevMk, true)} ${dayNow}` : " than last month") : "nothing logged then"}</span></div>
       <div class="stat"><span class="label-sm">Income</span><span class="v">${money(inc)}</span><span class="h">${deps.length} ${deps.length === 1 ? "deposit" : "deposits"}${(() => { const x = expectedIncome(mk).reduce((s, o) => s + o.b.amount, 0); return x ? ` · ${money0(x)} expected` : ""; })()}</span></div>`;
 
+    document.querySelector(".check.roundup").hidden = !state.prefs.roundUp;
     renderAlerts();
     renderBalance(mk, dim);
     renderBills(mk);
@@ -1355,7 +1358,7 @@ dialog.pw .btn-row { margin-top: 12px; }
   const roundUpOf = amt => Math.round((Math.ceil(amt - 1e-9) - amt) * 100) / 100;
   function syncRoundup() {
     const amt = Math.round(parseFloat(($("amount").value || "").replace(/[$,\s]/g, "")) * 100) / 100;
-    const ru = isFinite(amt) && amt > 0 ? roundUpOf(amt) : null;
+    const ru = state.prefs.roundUp && isFinite(amt) && amt > 0 ? roundUpOf(amt) : null;
     $("ruAmt").textContent = ru ? `→ ${money(amt + ru)}` : "";
   }
   $("amount").addEventListener("input", syncRoundup);
@@ -1374,7 +1377,7 @@ dialog.pw .btn-row { margin-top: 12px; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { msg.textContent = "Pick a date for this expense."; msg.classList.add("err"); return; }
     const entry = { date, amount, category: state.category, note: $("note").value.trim(), createdAt: new Date().toISOString() };
     const ru = roundUpOf(amount);
-    if ($("roundup").checked && ru > 0) entry.amount = Math.round((amount + ru) * 100) / 100;
+    if (state.prefs.roundUp && $("roundup").checked && ru > 0) entry.amount = Math.round((amount + ru) * 100) / 100;
     $("addBtn").disabled = true;
     try {
       await addDoc("expenses", entry);
@@ -1740,21 +1743,24 @@ dialog.pw .btn-row { margin-top: 12px; }
   // ----- Low-balance alert settings -----
   $("alertBtn").onclick = () => {
     const ed = $("alertEditor"); ed.hidden = !ed.hidden;
-    $("alertBtn").textContent = ed.hidden ? "Alert settings" : "Close";
+    $("alertBtn").textContent = ed.hidden ? "Settings" : "Close";
     if (!ed.hidden) {
       $("alertLow").value = String(state.alerts.lowBalance);
       const d = String(state.alerts.lookaheadDays);
       if (![...$("alertDays").options].some(o => o.value === d)) $("alertDays").insertAdjacentHTML("beforeend", `<option value="${esc(d)}">${esc(d)} days</option>`);
-      $("alertDays").value = d; $("alertMsg").textContent = ""; $("alertLow").focus();
+      $("alertDays").value = d; $("prefRound").checked = !!state.prefs.roundUp; $("alertMsg").textContent = ""; $("alertLow").focus();
     }
   };
-  $("cancelAlert").onclick = () => { $("alertEditor").hidden = true; $("alertBtn").textContent = "Alert settings"; };
+  $("cancelAlert").onclick = () => { $("alertEditor").hidden = true; $("alertBtn").textContent = "Settings"; };
   $("saveAlert").onclick = () => {
     const low = Math.round(parseFloat(($("alertLow").value || "").replace(/[$,\s]/g, "")) * 100) / 100;
     if (!isFinite(low) || low < 0) { const m = $("alertMsg"); m.textContent = "Enter an amount, like 500 (0 to warn only when you'd go negative)."; m.className = "form-msg err"; return; }
     state.alerts = { lowBalance: low, lookaheadDays: Number($("alertDays").value) || 7 };
-    save(); $("alertEditor").hidden = true; $("alertBtn").textContent = "Alert settings"; render();
-    toast(`You'll be alerted if your balance will drop below ${money0(low)} in the next ${state.alerts.lookaheadDays} days`);
+    const wasRound = state.prefs.roundUp;
+    state.prefs = { ...state.prefs, roundUp: $("prefRound").checked };
+    save(); $("alertEditor").hidden = true; $("alertBtn").textContent = "Settings"; render(); syncRoundup();
+    toast(wasRound !== state.prefs.roundUp ? (state.prefs.roundUp ? "Settings saved. Bills and purchases will round up to the next dollar." : "Settings saved. Amounts are no longer rounded up.")
+      : `Settings saved. Alert below ${money0(low)} within ${state.alerts.lookaheadDays} days.`);
   };
   $("saveBal").onclick = async () => {
     const msg = $("balMsg");
@@ -1914,7 +1920,7 @@ dialog.pw .btn-row { margin-top: 12px; }
   const KEY = "pocketLedger.v1", COLLS = ["expenses", "income", "transfers", "bills", "debts", "charges"];
   const lastBackup = () => { try { return localStorage.getItem(KEY + ".lastBackup"); } catch { return null; } };
   function snapshot() {
-    const o = { app: "Pocket Ledger", version: 1, exportedAt: new Date().toISOString(), account: state.account, alerts: state.alerts };
+    const o = { app: "Pocket Ledger", version: 1, exportedAt: new Date().toISOString(), account: state.account, alerts: state.alerts, prefs: state.prefs };
     COLLS.forEach(c => { o[c] = state[c] || []; });
     return o;
   }
@@ -1927,6 +1933,8 @@ dialog.pw .btn-row { margin-top: 12px; }
     state.bills = state.bills.filter(validBill).map(b => ({ ...b, start: /^\d{4}-\d{2}-\d{2}$/.test(b.start || "") ? b.start : todayStr() }));
     const a = d.account;
     state.account = a && typeof a.start === "number" && /^\d{4}-\d{2}-\d{2}$/.test(a.asOf || "") ? { start: a.start, asOf: a.asOf, setAt: a.setAt || null } : null;
+    // Data saved before this setting existed was always rounded up
+    state.prefs = { roundUp: d.prefs && typeof d.prefs.roundUp === "boolean" ? d.prefs.roundUp : true };
     if (d.alerts && typeof d.alerts.lowBalance === "number") state.alerts = { lowBalance: d.alerts.lowBalance, lookaheadDays: Number(d.alerts.lookaheadDays) || 7 };
   }
   // ----- Password-protected backups (AES-GCM, key from the password with PBKDF2) -----
@@ -2143,7 +2151,7 @@ dialog.pw .btn-row { margin-top: 12px; }
   // ---------- boot (stored on this device) ----------
   state.mode = "local";
   state.loaded = { expenses: true, income: true, bills: true, transfers: true };
-  try { const raw = localStorage.getItem(KEY); if (raw) applyData(JSON.parse(raw)); } catch {}
+  try { const raw = localStorage.getItem(KEY); if (raw) applyData(JSON.parse(raw)); else state.prefs.roundUp = false; } catch {}
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   render();
   autopost();

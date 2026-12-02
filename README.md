@@ -62,7 +62,7 @@ In the same panel, with **Type** set to **Bill (money out)**, add every recurrin
 - **Autopay on:** your bank pays it automatically, and it's marked paid on its due date.
 - **Autopay off:** you pay it yourself. You'll get a reminder, then tap **Mark paid**. If a manual bill is due on a weekend, the reminder comes the Friday before.
 - **Note:** optional, for things like an account nickname or an interest rate. Never enter card or account numbers.
-- **Rounding:** bills are rounded up to the next dollar when paid.
+- **Rounding:** if your bank rounds purchases and bills up to the next dollar (a "round-up" savings feature), turn on rounding in **Settings** so the app matches your bank. It's off for new users.
 - **$0 bills:** use $0 for a card with no balance. It shows as "Nothing due."
 
 ### Shortcut: import Steps 2–4 from a spreadsheet
@@ -103,7 +103,7 @@ Each card then shows its payoff date and the interest left to pay.
 ### Step 6: Check it
 - The balance at the top should match your bank.
 - Switch the chart to **Next 3 mo** to see your forecast. The low point warns you before money gets tight.
-- Tap **Alert settings** (under your balance) to choose your alert level and how far ahead to look. The default is below $500 within 7 days.
+- Tap **Settings** (under your balance) to choose your alert level and how far ahead to look (the default is below $500 within 7 days), and to turn rounding up on or off.
 
 ---
 
