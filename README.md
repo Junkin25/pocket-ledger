@@ -100,6 +100,13 @@ Each card then shows its payoff date and the interest left to pay.
 
 **Paying extra:** add a bill named something like "Extra card payment." Extra payments go to the highest-rate card first. When a card is paid off, its payment rolls over to the next card.
 
+**Buying on a card:** once you've added a card, the **Add an expense** form shows a **Paid with** menu. Choose the card instead of **Checking account**, and the purchase:
+- counts in your spending and categories like any other expense
+- is added to that card's balance (and its payoff date), instead of coming out of your checking balance
+- is tagged with the card's name in your expense list
+
+To change how something was paid, tap **Edit** on the expense and change **Paid with**. Rounding up never applies to card purchases.
+
 ### Step 6 (optional): Make the categories yours
 Under **Add an expense**, tap **Edit categories** to:
 - **Add** a category (for example Pets or Kids), with its own color.
@@ -123,7 +130,7 @@ Under **Add an expense**, tap **Edit categories** to:
 | A paycheck arrives early | Tap **Got it early** under Deposits. |
 | You move money to savings | Tap **Mark done**, or **Skip** for that week. |
 | You order something that charges later | Add it, tap **Edit**, tick **Pending, not billed yet**. When it's charged, tap **Pending** next to your balance to see every pending order (from any month) and tap **Paid**. |
-| You use a credit card | In Credit cards, tap **Add purchase** on that card. |
+| You buy something on a credit card | Add it as usual, and choose the card under **Paid with**. |
 | Your card statement arrives | Tap **Update balance** on that card. |
 | A bill's amount or date changes | **Manage bills & paydays**, then **Edit** that bill. |
 | You made a mistake | Tap **Edit** or **Delete** on the entry. |
