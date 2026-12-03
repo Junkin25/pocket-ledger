@@ -64,6 +64,7 @@ In the same panel, with **Type** set to **Bill (money out)**, add every recurrin
 - **Note:** optional, for things like an account nickname or an interest rate. Never enter card or account numbers.
 - **Rounding:** if your bank rounds purchases and bills up to the next dollar (a "round-up" savings feature), turn on rounding in **Settings** so the app matches your bank. It's off for new users.
 - **$0 bills:** use $0 for a card with no balance. It shows as "Nothing due."
+- **Bills that don't come every month:** under **Repeats**, choose **Every 3 months**, **Every 6 months** or **Yearly**, then the day and the **month** it's next due (for Yearly, the month it's due). For example, car insurance every 6 months on the 12th, next due in March, appears in March and September.
 
 ### Shortcut: import Steps 2–4 from a spreadsheet
 Instead of typing each item, you can fill in a spreadsheet and import it all at once.
@@ -77,8 +78,9 @@ Instead of typing each item, you can fill in a spreadsheet and import it all at 
 | Type | **Bill**, **Income** or **Savings** |
 | Amount | e.g. 1200.00 (take-home amount for paychecks) |
 | Category | One of your categories, such as Housing or Utilities (blank for Income and Savings). Add any new ones in the app first; unknown names go to Other. |
-| Repeats | **Monthly** or **Weekly** |
-| Day | 1–31 for monthly, or a weekday like **Friday** for weekly |
+| Repeats | **Monthly**, **Weekly**, **Every 3 months**, **Every 6 months** or **Yearly** |
+| Day | 1–31, or a weekday like **Friday** for weekly |
+| Month | Only for Every 3 months, Every 6 months and Yearly: the month it's next due, like **Mar** (leave blank otherwise) |
 | Autopay | **Yes** if it happens automatically, **No** for a reminder |
 | Note | Optional |
 

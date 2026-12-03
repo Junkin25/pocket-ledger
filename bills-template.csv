@@ -1,8 +1,11 @@
-Name,Type,Amount,Category,Repeats,Day,Autopay,Note
-Paycheck,Income,1500.00,,Weekly,Friday,Yes,Take-home pay
-Rent,Bill,1200.00,Housing,Monthly,1,No,
-Electric,Bill,140.00,Utilities,Monthly,18,Yes,
-Phone,Bill,85.00,Utilities,Monthly,22,Yes,
-Streaming,Bill,17.99,Subscriptions,Monthly,9,Yes,
-Credit card,Bill,150.00,Card payments,Monthly,25,Yes,Interest rate 22.99%
-Weekly savings,Savings,100.00,,Weekly,Friday,No,
+Name,Type,Amount,Category,Repeats,Day,Month,Autopay,Note
+Paycheck,Income,1500.00,,Weekly,Friday,,Yes,Take-home pay
+Rent,Bill,1200.00,Housing,Monthly,1,,No,
+Electric,Bill,140.00,Utilities,Monthly,18,,Yes,
+Phone,Bill,85.00,Utilities,Monthly,22,,Yes,
+Streaming,Bill,17.99,Subscriptions,Monthly,9,,Yes,
+Credit card,Bill,150.00,Card payments,Monthly,25,,Yes,Interest rate 22.99%
+Car insurance,Bill,540.00,Transport,Every 6 months,12,Mar,Yes,Due in March and September
+Water,Bill,90.00,Utilities,Every 3 months,20,Jan,No,
+Car registration,Bill,120.00,Transport,Yearly,30,Jun,No,
+Weekly savings,Savings,100.00,,Weekly,Friday,,No,

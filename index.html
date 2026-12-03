@@ -545,11 +545,15 @@ dialog.pw .btn-row { margin-top: 12px; }
             </div>
             <div class="field">
               <label class="label-sm" for="billFreq">Repeats</label>
-              <select id="billFreq"><option value="monthly">Monthly</option><option value="weekly">Weekly</option></select>
+              <select id="billFreq"><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="quarterly">Every 3 months</option><option value="semiannual">Every 6 months</option><option value="yearly">Yearly</option></select>
             </div>
             <div class="field" id="dayField">
               <label class="label-sm" for="billDay">Day of month</label>
               <input id="billDay" type="number" min="1" max="31" placeholder="15">
+            </div>
+            <div class="field" id="monthField" hidden>
+              <label class="label-sm" for="billMonth" id="billMonthLabel">Next due month</label>
+              <select id="billMonth"></select>
             </div>
             <div class="field" id="weekdayField" hidden>
               <label class="label-sm" for="billWeekday">Day of week</label>
@@ -647,7 +651,14 @@ dialog.pw .btn-row { margin-top: 12px; }
   const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return fmtD(d); };
   const dayDiff = (a, b) => Math.round((parseD(b) - parseD(a)) / 86400000);
   const ordinal = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th"));
-  const scheduleText = b => (b.freq === "weekly" ? `Every ${WD[b.day]}` : `Monthly on the ${ordinal(b.day)}`)
+  // Months between occurrences for month-based schedules; quarterly, semiannual and yearly use b.month (1-12) as a month they fall in
+  const FREQ_MONTHS = { monthly: 1, quarterly: 3, semiannual: 6, yearly: 12 };
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const dueMonths = b => { const n = FREQ_MONTHS[b.freq] || 1, out = []; for (let m = 0; m < 12; m += n) out.push(MON[((b.month || 1) - 1 + m) % 12]); return out; };
+  const scheduleText = b => (b.freq === "weekly" ? `Every ${WD[b.day]}`
+      : b.freq === "yearly" ? `Yearly on ${MON[(b.month || 1) - 1]} ${b.day}`
+      : b.freq === "quarterly" || b.freq === "semiannual" ? `Every ${FREQ_MONTHS[b.freq]} months on the ${ordinal(b.day)} (${dueMonths(b).join(", ")})`
+      : `Monthly on the ${ordinal(b.day)}`)
     + (b.start > todayStr() ? `, from ${shortDate(b.start)}` : "")
     + (/^\d{4}-\d{2}-\d{2}$/.test(b.end || "") ? ` through ${shortDate(b.end)}` : "")
     + ((b.freq !== "weekly" || b.day === 0 || b.day === 6) && b.kind !== "income" && b.kind !== "savings" && !b.autopay ? " (Friday before if on a weekend)" : "");
@@ -704,7 +715,8 @@ dialog.pw .btn-row { margin-top: 12px; }
     render(); autopost();
   };
   const validBill = b => typeof b.name === "string" && typeof b.amount === "number" && b.amount >= 0 &&
-    ((b.freq === "monthly" && b.day >= 1 && b.day <= 31) || (b.freq === "weekly" && b.day >= 0 && b.day <= 6));
+    ((b.freq === "monthly" && b.day >= 1 && b.day <= 31) || (b.freq === "weekly" && b.day >= 0 && b.day <= 6) ||
+     (["quarterly", "semiannual", "yearly"].includes(b.freq) && b.day >= 1 && b.day <= 31 && b.month >= 1 && b.month <= 12));
   function billsFromSnapshot(snap) {
     state.bills = snap.docs.filter(d => d.exists).map(d => ({ id: d.id, ...d.data() })).filter(validBill)
       .map(b => ({ ...b, start: /^\d{4}-\d{2}-\d{2}$/.test(b.start || "") ? b.start : todayStr() }));
@@ -739,7 +751,9 @@ dialog.pw .btn-row { margin-top: 12px; }
       d.setDate(d.getDate() + ((b.day - d.getDay() + 7) % 7));
       for (; fmtD(d) <= to; d.setDate(d.getDate() + 7)) out.push(fmtD(d));
     } else {
+      const step = FREQ_MONTHS[b.freq] || 1, anchor = (b.month || 1) - 1;
       for (let mk = monthKey(start); mk <= monthKey(to); mk = shiftMonth(mk, 1)) {
+        if (step > 1 && ((Number(mk.slice(5, 7)) - 1 - anchor) % step + step) % step !== 0) continue;
         const ds = `${mk}-${pad(Math.min(b.day, daysIn(mk)))}`;
         if (ds >= start && ds <= to) out.push(ds);
       }
@@ -1884,7 +1898,12 @@ dialog.pw .btn-row { margin-top: 12px; }
   const fillBillCats = () => { const v = $("billCat").value; $("billCat").innerHTML = CATS.map(c => `<option value="${esc(c.key)}">${esc(c.key)}</option>`).join(""); if (CATS.some(c => c.key === v)) $("billCat").value = v; };
   fillBillCats();
   $("billWeekday").innerHTML = WD.map((w, i) => `<option value="${i}">${w}</option>`).join("");
-  const syncFreq = () => { const wk = $("billFreq").value === "weekly"; $("dayField").hidden = wk; $("weekdayField").hidden = !wk; };
+  $("billMonth").innerHTML = MON.map((m, i) => `<option value="${i + 1}">${new Date(2000, i, 1).toLocaleDateString("en-US", { month: "long" })}</option>`).join("");
+  const syncFreq = () => {
+    const f = $("billFreq").value, wk = f === "weekly", multi = ["quarterly", "semiannual", "yearly"].includes(f);
+    $("dayField").hidden = wk; $("weekdayField").hidden = !wk; $("monthField").hidden = !multi;
+    $("billMonthLabel").textContent = f === "yearly" ? "Month it's due" : "Next due month";
+  };
   $("billFreq").onchange = syncFreq;
   const syncKind = () => {
     const k = $("billKind").value;
@@ -1897,7 +1916,7 @@ dialog.pw .btn-row { margin-top: 12px; }
   function resetBillForm() {
     state.billEditing = null;
     $("billKind").value = "bill"; syncKind();
-    $("billName").value = ""; $("billAmount").value = ""; $("billNote").value = ""; $("billCat").value = CATS.some(c => c.key === "Utilities") ? "Utilities" : CATS[0].key; $("billFreq").value = "monthly";
+    $("billName").value = ""; $("billAmount").value = ""; $("billNote").value = ""; $("billCat").value = CATS.some(c => c.key === "Utilities") ? "Utilities" : CATS[0].key; $("billFreq").value = "monthly"; $("billMonth").value = String(new Date().getMonth() + 1);
     $("billDay").value = ""; $("billWeekday").value = "5"; $("billAutopay").checked = false;
     $("billFormTitle").textContent = "Add a bill or payday"; $("saveBill").textContent = "Add"; $("cancelBillEdit").hidden = true;
     syncFreq();
@@ -1916,6 +1935,7 @@ dialog.pw .btn-row { margin-top: 12px; }
       $("billKind").value = b.kind === "income" || b.kind === "savings" ? b.kind : "bill"; syncKind();
       $("billName").value = b.name; $("billNote").value = b.note || ""; $("billAmount").value = b.amount.toFixed(2); $("billCat").value = CATS.some(c => c.key === b.category) ? b.category : "Other";
       $("billFreq").value = b.freq; syncFreq();
+      if (b.month) $("billMonth").value = String(b.month);
       if (b.freq === "weekly") $("billWeekday").value = String(b.day); else $("billDay").value = b.day;
       $("billAutopay").checked = !!b.autopay;
       $("billFormTitle").textContent = `Edit ${b.name}`; $("saveBill").textContent = "Save changes"; $("cancelBillEdit").hidden = false;
@@ -1940,15 +1960,16 @@ dialog.pw .btn-row { margin-top: 12px; }
     const day = freq === "weekly" ? Number($("billWeekday").value) : Number($("billDay").value);
     if (!name) { msg.textContent = "Give the bill a name."; msg.classList.add("err"); return; }
     if (!isFinite(amount) || amount < 0) { msg.textContent = "Enter the usual amount, like 120.00 (0 is fine for a card with no balance)."; msg.classList.add("err"); return; }
-    if (freq === "monthly" && !(Number.isInteger(day) && day >= 1 && day <= 31)) { msg.textContent = "Enter the day of the month it's due, from 1 to 31."; msg.classList.add("err"); return; }
+    if (freq !== "weekly" && !(Number.isInteger(day) && day >= 1 && day <= 31)) { msg.textContent = "Enter the day of the month it's due, from 1 to 31."; msg.classList.add("err"); return; }
     const kind = ["income", "savings"].includes($("billKind").value) ? $("billKind").value : "bill";
-    const data = { kind, name, amount, category: kind === "income" ? "Income" : kind === "savings" ? "Savings" : $("billCat").value, freq, day, autopay: $("billAutopay").checked, note: $("billNote").value.trim() };
+    const data = { kind, name, amount, category: kind === "income" ? "Income" : kind === "savings" ? "Savings" : $("billCat").value, freq, day, ...(["quarterly", "semiannual", "yearly"].includes(freq) ? { month: Number($("billMonth").value) } : {}), autopay: $("billAutopay").checked, note: $("billNote").value.trim() };
     try {
       if (state.billEditing) {
         const old = state.bills.find(x => x.id === state.billEditing) || {};
         const { id, ...rest } = old;
         // A new schedule only applies from today on, so changing a due date never re-charges (or flags as overdue) dates that already passed
-        if ((old.freq !== data.freq || old.day !== data.day) && (old.start || "") < todayStr()) data.start = todayStr();
+        if ((old.freq !== data.freq || old.day !== data.day || (old.month || null) !== (data.month || null)) && (old.start || "") < todayStr()) data.start = todayStr();
+        if (!data.month) delete rest.month;
         await setDoc("bills", state.billEditing, { ...rest, ...data });
         toast(`Saved ${name}`);
       } else {
@@ -2186,14 +2207,17 @@ dialog.pw .btn-row { margin-top: 12px; }
 
   // ----- Import bills from a spreadsheet (CSV) -----
   const TEMPLATE_CSV = [
-    "Name,Type,Amount,Category,Repeats,Day,Autopay,Note",
-    "Paycheck,Income,1500.00,,Weekly,Friday,Yes,Take-home pay",
-    "Rent,Bill,1200.00,Housing,Monthly,1,No,",
-    "Electric,Bill,140.00,Utilities,Monthly,18,Yes,",
-    "Phone,Bill,85.00,Utilities,Monthly,22,Yes,",
-    "Streaming,Bill,17.99,Subscriptions,Monthly,9,Yes,",
-    "Credit card,Bill,150.00,Card payments,Monthly,25,Yes,Interest rate 22.99%",
-    "Weekly savings,Savings,100.00,,Weekly,Friday,No,",
+    "Name,Type,Amount,Category,Repeats,Day,Month,Autopay,Note",
+    "Paycheck,Income,1500.00,,Weekly,Friday,,Yes,Take-home pay",
+    "Rent,Bill,1200.00,Housing,Monthly,1,,No,",
+    "Electric,Bill,140.00,Utilities,Monthly,18,,Yes,",
+    "Phone,Bill,85.00,Utilities,Monthly,22,,Yes,",
+    "Streaming,Bill,17.99,Subscriptions,Monthly,9,,Yes,",
+    "Credit card,Bill,150.00,Card payments,Monthly,25,,Yes,Interest rate 22.99%",
+    "Car insurance,Bill,540.00,Transport,Every 6 months,12,Mar,Yes,Due in March and September",
+    "Water,Bill,90.00,Utilities,Every 3 months,20,Jan,No,",
+    "Car registration,Bill,120.00,Transport,Yearly,30,Jun,No,",
+    "Weekly savings,Savings,100.00,,Weekly,Friday,,No,",
   ].join("\r\n") + "\r\n";
   $("billTemplateBtn").onclick = () => {
     const file = new File([TEMPLATE_CSV], "pocket-ledger-bills-template.csv", { type: "text/csv" });
@@ -2230,23 +2254,31 @@ dialog.pw .btn-row { margin-top: 12px; }
     const amount = Math.round(parseFloat(rawAmt) * 100) / 100;
     if (!rawAmt || !isFinite(amount) || amount < 0) errs.push("amount should be a number, like 120.00");
     const r = get("repeats").trim().toLowerCase();
-    const freq = !r || /^month/.test(r) ? "monthly" : /^week/.test(r) ? "weekly" : null;
-    if (!freq) errs.push(`repeats "${get("repeats")}" should be Monthly or Weekly`);
+    const freq = !r || /^month/.test(r) ? "monthly" : /^week/.test(r) ? "weekly"
+      : /quarter|3 ?month|three month/.test(r) ? "quarterly" : /semi|half|6 ?month|six month|twice a year/.test(r) ? "semiannual"
+      : /year|annual/.test(r) ? "yearly" : null;
+    if (!freq) errs.push(`repeats "${get("repeats")}" should be Monthly, Weekly, Every 3 months, Every 6 months or Yearly`);
     const dRaw = get("day").trim();
     let day = null;
     if (freq === "weekly") {
       const k = dRaw.slice(0, 3).toLowerCase(), idx = WD.findIndex(w => w.slice(0, 3).toLowerCase() === k);
       day = idx >= 0 ? idx : /^[0-6]$/.test(dRaw) ? Number(dRaw) : null;
       if (day === null) errs.push(`day "${dRaw}" should be a weekday, like Friday`);
-    } else if (freq === "monthly") {
+    } else if (freq) {
       const n = parseInt(dRaw, 10);
       day = n >= 1 && n <= 31 ? n : null;
       if (day === null) errs.push(`day "${dRaw}" should be a day of the month, 1 to 31`);
     }
+    let month;
+    if (["quarterly", "semiannual", "yearly"].includes(freq)) {
+      const mRaw = get("month").trim(), mi = MON.findIndex(m => m.toLowerCase() === mRaw.slice(0, 3).toLowerCase()), mn = parseInt(mRaw, 10);
+      month = mi >= 0 ? mi + 1 : mn >= 1 && mn <= 12 ? mn : null;
+      if (!month) errs.push(`needs a Month (like Mar) for ${freq === "yearly" ? "yearly" : "every-few-months"} bills`);
+    }
     const cRaw = get("category").trim();
     const cat = CATS.find(c => c.key.toLowerCase() === cRaw.toLowerCase());
     const category = kind === "income" ? "Income" : kind === "savings" ? "Savings" : cat ? cat.key : "Other";
-    const bill = errs.length ? null : { kind, name, amount, category, freq, day, autopay: yes(get("autopay")), note: get("note").trim() };
+    const bill = errs.length ? null : { kind, name, amount, category, freq, day, ...(month ? { month } : {}), autopay: yes(get("autopay")), note: get("note").trim() };
     return { bill, errs, catNote: kind === "bill" && cRaw && !cat ? `category "${cRaw}" isn't one of the app's, so it's filed under Other` : "" };
   }
   let pendingImport = [];
@@ -2260,7 +2292,7 @@ dialog.pw .btn-row { margin-top: 12px; }
     if (rows.length < 2) { box.hidden = false; box.innerHTML = '<div class="form-msg err">No bills found. Keep the header row (Name, Type, Amount, …) and put one bill on each row below it.</div>'; return; }
     const head = rows[0].map(h => h.trim().toLowerCase());
     const col = (...names) => head.findIndex(h => names.some(n => h === n || h.startsWith(n)));
-    const C = { name: col("name", "bill"), type: col("type", "kind"), amount: col("amount", "amt", "cost"), category: col("category", "cat"), repeats: col("repeats", "frequency", "freq", "how often"), day: col("day", "due"), autopay: col("autopay", "auto"), note: col("note", "notes") };
+    const C = { name: col("name", "bill"), type: col("type", "kind"), amount: col("amount", "amt", "cost"), category: col("category", "cat"), repeats: col("repeats", "frequency", "freq", "how often"), day: col("day", "due"), month: col("month"), autopay: col("autopay", "auto"), note: col("note", "notes") };
     if (C.name < 0 || C.amount < 0) { box.hidden = false; box.innerHTML = '<div class="form-msg err">The first row needs column names. At least <b>Name</b> and <b>Amount</b> are required. Tap "Get the template" to see the layout.</div>'; return; }
     const have = new Set(state.bills.map(b => `${b.name.trim().toLowerCase()}|${b.amount}`));
     pendingImport = [];
