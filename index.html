@@ -771,8 +771,8 @@ dialog.pw .btn-row { margin-top: 12px; }
     state.virtual = [];
     state.bills.forEach(b => occurrences(b, b.start, horizon).forEach(due => {
       if (pm.has(b.id + "|" + due) || !(b.amount > 0)) return; // $0 bills (like a card with no balance) move no money
-      if (b.autopay && due <= t) return; // posted automatically
-      state.virtual.push({ date: due > t ? due : tomorrow, amount: postedAmount(b), sign: b.kind === "income" ? 1 : -1, billId: b.id, due });
+      // Autopay items count on their own date even before they're posted; unpaid manual ones move to tomorrow
+      state.virtual.push({ date: due > t || b.autopay ? due : tomorrow, amount: postedAmount(b), sign: b.kind === "income" ? 1 : -1, billId: b.id, due });
     }));
   }
   const posting = new Set();
@@ -2329,6 +2329,14 @@ dialog.pw .btn-row { margin-top: 12px; }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   render();
   autopost();
+  // Installed apps stay open in the background for days: when the app is brought back, or a new day starts
+  // while it's open, refresh everything and post that day's autopay bills and paydays
+  let lastDay = todayStr();
+  const catchUp = () => { if (document.hidden) return; lastDay = todayStr(); render(); autopost(); };
+  document.addEventListener("visibilitychange", catchUp);
+  window.addEventListener("focus", catchUp);
+  window.addEventListener("pageshow", e => { if (e.persisted) catchUp(); });
+  setInterval(() => { if (todayStr() !== lastDay) catchUp(); }, 60000);
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
 </script>
