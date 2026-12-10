@@ -2108,7 +2108,7 @@ dialog.pw .btn-row { margin-top: 12px; }
 
   // ----- Google Drive sync -----
   // Paste the OAuth Client ID from Google Cloud Console here (it's not a secret)
-  const GOOGLE_CLIENT_ID = "PASTE_YOUR_CLIENT_ID_HERE.apps.googleusercontent.com";
+  const GOOGLE_CLIENT_ID = "533099344249-iuepirjat247iiaeti9mfc53ufortbqg.apps.googleusercontent.com";
   const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file", DRIVE_FILE = "pocket-ledger-data.json", DRIVE_FOLDER = "Pocket Ledger";
   const ls = { get: k => { try { return localStorage.getItem(KEY + "." + k); } catch { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem(KEY + "." + k) : localStorage.setItem(KEY + "." + k, v); } catch {} } };
   const driveConfigured = () => !/PASTE_YOUR_CLIENT_ID/.test(GOOGLE_CLIENT_ID);
