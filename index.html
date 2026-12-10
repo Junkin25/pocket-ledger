@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>Pocket Ledger</title>
+<script src="https://accounts.google.com/gsi/client" async></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b6e66">
 <link rel="icon" href="icon-192.png">
@@ -232,7 +233,12 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
 .ru-amt { font-family: var(--f-mono); color: var(--good); margin-left: 6px; }
 .tag.save { border-color: var(--good); color: var(--good); }
 .cat-mode { margin: -4px 0 14px; }
-.backup-row { display: flex; gap: 16px; align-items: center; }
+.backup-row { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.sync-pw { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.sync-pw .btn-row { margin-top: 2px; }
+.sync { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.sync.ok::before { background: var(--good); } .sync.busy::before { background: var(--warn); } .sync.bad::before { background: var(--bad); }
 .bal-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 dialog.pw { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); padding: 20px; width: min(92vw, 380px); }
 dialog.pw::backdrop { background: rgb(0 0 0 / .45); }
@@ -367,6 +373,9 @@ dialog.pw .btn-row { margin-top: 12px; }
     <div class="backup-row">
       <button class="link-btn" type="button" id="backupBtn">Back up</button>
       <button class="link-btn" type="button" id="restoreBtn">Restore</button>
+      <span class="sync" id="syncStatus" aria-live="polite"></span>
+      <button class="link-btn" type="button" id="driveBtn">Connect Google Drive</button>
+      <button class="link-btn" type="button" id="driveOff" hidden>Disconnect</button>
       <input type="file" id="restoreFile" accept=".txt,.json,text/plain,application/json" hidden>
     </div>
   </header>
@@ -487,6 +496,11 @@ dialog.pw .btn-row { margin-top: 12px; }
               <label class="label-sm" for="alertDays">Look ahead</label>
               <select id="alertDays"><option value="3">3 days</option><option value="7">7 days</option><option value="10">10 days</option><option value="14">14 days</option><option value="21">21 days</option><option value="30">30 days</option></select>
             </div>
+          </div>
+          <div class="sync-pw" id="syncPwBox" hidden>
+            <div class="label-sm">Google Drive sync password</div>
+            <div class="hint" id="syncPwText"></div>
+            <div class="btn-row"><button class="btn-ghost" type="button" id="syncPwSet">Set a sync password</button><button class="btn-ghost" type="button" id="syncPwOff" hidden>Turn off</button></div>
           </div>
           <label class="check"><input type="checkbox" id="prefRound"> <span>Round up to the next dollar. Turn on if your bank rounds up purchases and bills and moves the change to savings.</span></label>
           <div class="hint">The "Needs attention" box warns you when your forecast balance, with scheduled bills and paydays, will drop below this amount within the look-ahead window.</div>
@@ -889,9 +903,11 @@ dialog.pw .btn-row { margin-top: 12px; }
       banner.hidden = false;
       const lb = lastBackup(), days = lb ? Math.floor((Date.now() - new Date(lb)) / 86400000) : null;
       if (!state.account && !state.bills.length && !state.expenses.length) {
-        banner.innerHTML = '<span>Welcome. Tap <b>Restore</b> to load a backup file, or set your starting balance to begin.</span>';
-      } else if (days === null || days >= 7) {
-        banner.innerHTML = `<span>Your data is saved on this ${DEVICE} only. ${days === null ? "You haven't made a backup yet." : `Last backup was ${days} days ago.`}</span><button type="button" id="bannerBackup">Back up now</button>`;
+        banner.innerHTML = '<span>Welcome. Tap <b>Restore</b> to load a backup file, <b>Connect Google Drive</b> if you already use it on another device, or set your starting balance to begin.</span>';
+      } else if (days === null || days >= (driveSynced() ? 30 : 7)) {
+        banner.innerHTML = driveSynced()
+          ? `<span>Your data is synced with Google Drive. ${days === null ? "An occasional backup file is still a good idea." : `Last backup file was ${days} days ago.`}</span><button type="button" id="bannerBackup">Back up now</button>`
+          : `<span>Your data is saved on this ${DEVICE} only. ${days === null ? "You haven't made a backup yet." : `Last backup was ${days} days ago.`}</span><button type="button" id="bannerBackup">Back up now</button>`;
         $("bannerBackup").onclick = doBackup;
       } else banner.hidden = true;
     } else if (hasExamples) {
@@ -2014,14 +2030,34 @@ dialog.pw .btn-row { margin-top: 12px; }
   const KEY = "pocketLedger.v1", COLLS = ["expenses", "income", "transfers", "bills", "debts", "charges"];
   const lastBackup = () => { try { return localStorage.getItem(KEY + ".lastBackup"); } catch { return null; } };
   function snapshot() {
-    const o = { app: "Pocket Ledger", version: 1, exportedAt: new Date().toISOString(), account: state.account, alerts: state.alerts, prefs: state.prefs, categories: CATS.map(c => ({ key: c.key, color: c.c, hex: c.hex })) };
+    const o = { app: "Pocket Ledger", version: 1, exportedAt: new Date().toISOString(), account: state.account, alerts: state.alerts, prefs: state.prefs, categories: CATS.map(c => ({ key: c.key, color: c.c, hex: c.hex })), meta: state.meta };
     COLLS.forEach(c => { o[c] = state[c] || []; });
     return o;
   }
-  function save() {
+  // ----- Change tracking, so edits from different devices can be merged -----
+  // Every record carries _u (when it last changed); deleted records leave a dated marker in state.meta.deleted.
+  state.meta = { settingsAt: 0, resetAt: 0, deleted: {}, enc: { on: false, at: 0 } };
+  let lastSig = null;
+  const recSig = r => { const { _u, ...rest } = r; return JSON.stringify(rest); };
+  const settingsSig = () => JSON.stringify([state.account, state.alerts, state.prefs, CATS.map(c => [c.key, c.c, c.hex])]);
+  function remember() {
+    lastSig = { colls: Object.fromEntries(COLLS.map(c => [c, new Map((state[c] || []).map(r => [r.id, recSig(r)]))])), settings: settingsSig() };
+  }
+  function stamp() {
+    if (!lastSig) return;
+    const now = Date.now(), m = state.meta;
+    COLLS.forEach(c => {
+      const prev = lastSig.colls[c] || new Map(), seen = new Set();
+      (state[c] || []).forEach(r => { seen.add(r.id); if (prev.get(r.id) !== recSig(r)) r._u = now; });
+      prev.forEach((_, id) => { if (!seen.has(id)) (m.deleted[c] = m.deleted[c] || {})[id] = now; });
+    });
+    if (settingsSig() !== lastSig.settings) m.settingsAt = now;
+  }
+  function writeLocal() {
     try { localStorage.setItem(KEY, JSON.stringify(snapshot())); }
     catch { toast(`Couldn't save on this ${DEVICE}. Storage may be full. Make a backup now.`); }
   }
+  function save() { stamp(); remember(); writeLocal(); scheduleSync(2500); }
   function applyData(d) {
     COLLS.forEach(c => { state[c] = Array.isArray(d[c]) ? d[c] : []; });
     state.bills = state.bills.filter(validBill).map(b => ({ ...b, start: /^\d{4}-\d{2}-\d{2}$/.test(b.start || "") ? b.start : todayStr() }));
@@ -2037,7 +2073,200 @@ dialog.pw .btn-row { margin-top: 12px; }
     // Data saved before this setting existed was always rounded up
     state.prefs = { roundUp: d.prefs && typeof d.prefs.roundUp === "boolean" ? d.prefs.roundUp : true };
     if (d.alerts && typeof d.alerts.lowBalance === "number") state.alerts = { lowBalance: d.alerts.lowBalance, lookaheadDays: Number(d.alerts.lookaheadDays) || 7 };
+    const m = d.meta || {};
+    state.meta = { settingsAt: Number(m.settingsAt) || 0, resetAt: Number(m.resetAt) || 0, deleted: m.deleted && typeof m.deleted === "object" ? m.deleted : {}, enc: m.enc && typeof m.enc === "object" ? m.enc : { on: false, at: 0 } };
   }
+  // Treat everything as brand new (after a restore or a copy): on the next sync this replaces what's in Drive
+  function markAllNew() {
+    const now = Date.now();
+    COLLS.forEach(c => (state[c] || []).forEach(r => { r._u = now; }));
+    state.meta = { settingsAt: now, resetAt: now, deleted: {}, enc: (state.meta && state.meta.enc) || { on: false, at: 0 } };
+    remember();
+  }
+  // Merge two copies of the data (this device's and Drive's). Newest change wins per record; deletions stick.
+  function mergeData(L, R) {
+    const lm = L.meta || {}, rm = R.meta || {}, out = {};
+    const resetAt = Math.max(Number(lm.resetAt) || 0, Number(rm.resetAt) || 0);
+    const deleted = {};
+    COLLS.forEach(c => {
+      deleted[c] = { ...((rm.deleted || {})[c] || {}) };
+      Object.entries((lm.deleted || {})[c] || {}).forEach(([id, t]) => { deleted[c][id] = Math.max(t, deleted[c][id] || 0); });
+      const byId = new Map();
+      [...(R[c] || []), ...(L[c] || [])].forEach(r => { if (!r || !r.id) return; const cur = byId.get(r.id); if (!cur || (r._u || 0) >= (cur._u || 0)) byId.set(r.id, r); });
+      out[c] = [...byId.values()].filter(r => (r._u || 0) >= resetAt && !(deleted[c][r.id] !== undefined && deleted[c][r.id] >= (r._u || 0)));
+      // Markers older than the last reset are no longer needed
+      Object.keys(deleted[c]).forEach(id => { if (deleted[c][id] < resetAt) delete deleted[c][id]; });
+    });
+    // Newest settings win; on a tie (for example a brand-new device), take the copy that has a starting balance
+    const ls_ = Number(lm.settingsAt) || 0, rs_ = Number(rm.settingsAt) || 0;
+    const S = rs_ > ls_ || (rs_ === ls_ && !L.account && R.account) ? R : L;
+    Object.assign(out, { app: "Pocket Ledger", version: 1, exportedAt: new Date().toISOString(), account: S.account, alerts: S.alerts, prefs: S.prefs, categories: S.categories,
+      meta: { settingsAt: Math.max(Number(lm.settingsAt) || 0, Number(rm.settingsAt) || 0), resetAt, deleted,
+        enc: ((rm.enc && rm.enc.at) || 0) > ((lm.enc && lm.enc.at) || 0) ? rm.enc : (lm.enc || { on: false, at: 0 }) } });
+    return out;
+  }
+  const dataSig = d => JSON.stringify([COLLS.map(c => (d[c] || []).slice().sort((a, b) => String(a.id).localeCompare(String(b.id)))), d.account, d.alerts, d.prefs, d.categories, d.meta]);
+
+  // ----- Google Drive sync -----
+  // Paste the OAuth Client ID from Google Cloud Console here (it's not a secret)
+  const GOOGLE_CLIENT_ID = "533099344249-iuepirjat247iiaeti9mfc53ufortbqg.apps.googleusercontent.com";
+  const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file", DRIVE_FILE = "pocket-ledger-data.json", DRIVE_FOLDER = "Pocket Ledger";
+  const ls = { get: k => { try { return localStorage.getItem(KEY + "." + k); } catch { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem(KEY + "." + k) : localStorage.setItem(KEY + "." + k, v); } catch {} } };
+  const driveConfigured = () => !/PASTE_YOUR_CLIENT_ID/.test(GOOGLE_CLIENT_ID);
+  const driveOn = () => ls.get("drive") === "on";
+  let gTok = (() => { try { return JSON.parse(ls.get("gtoken") || "null"); } catch { return null; } })();
+  const tokenOk = () => gTok && gTok.t && Date.now() < gTok.exp;
+  let fileId = ls.get("fileId"), syncing = false, syncAgain = false, syncTimer = null, tokenClient = null;
+  let syncInfo = { st: driveOn() ? (tokenOk() ? "idle" : "expired") : "off", at: Number(ls.get("syncedAt")) || 0, msg: "" };
+  function showSync() {
+    const el = $("syncStatus"), on = driveOn(), i = syncInfo;
+    const when = i.at ? new Date(i.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+    const map = { off: ["", "Not synced"], idle: ["ok", when ? `Drive · synced ${when}` : "Drive connected"], ok: ["ok", `Drive · synced ${when}`], busy: ["busy", "Drive · syncing…"],
+      expired: ["busy", "Drive · sign in again to sync"], needpass: ["busy", `Drive · ${i.msg || "enter your sync password"}`], error: ["bad", `Drive · ${i.msg || "couldn't sync"}`], offline: ["busy", "Drive · offline, will sync later"] };
+    const [cls, txt] = map[i.st] || map.off;
+    el.className = "sync " + cls; el.textContent = txt;
+    $("driveBtn").textContent = !on ? "Connect Google Drive" : i.st === "expired" ? "Sign in to sync" : i.st === "needpass" ? "Enter sync password" : "Sync now";
+    $("driveOff").hidden = !on;
+    renderSyncPw();
+  }
+  const setSync = (st, msg = "") => { syncInfo = { ...syncInfo, st, msg, at: st === "ok" ? Date.now() : syncInfo.at }; if (st === "ok") ls.set("syncedAt", String(syncInfo.at)); showSync(); };
+  function scheduleSync(ms) { if (!driveOn()) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); }
+  function getToken(interactive) {
+    if (!driveConfigured()) { toast("Google Drive isn't set up yet. Add your Client ID to the app (see the setup steps)."); return; }
+    if (!(window.google && google.accounts && google.accounts.oauth2)) { toast("Google sign-in didn't load. Check your connection and try again."); return; }
+    if (!tokenClient) tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID, scope: DRIVE_SCOPE,
+      callback: resp => {
+        if (!resp || resp.error || !resp.access_token) { setSync(driveOn() ? "expired" : "off"); if (resp && resp.error) toast("Google sign-in was cancelled."); return; }
+        gTok = { t: resp.access_token, exp: Date.now() + (Number(resp.expires_in) || 3600) * 1000 - 60000 };
+        ls.set("gtoken", JSON.stringify(gTok)); ls.set("drive", "on"); ls.set("consented", "1");
+        syncNow(true);
+      },
+      error_callback: () => setSync(driveOn() ? "expired" : "off"),
+    });
+    tokenClient.requestAccessToken({ prompt: ls.get("consented") ? "" : "consent" });
+  }
+  async function gfetch(url, opts = {}) {
+    if (!tokenOk()) throw { expired: true };
+    const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${gTok.t}` } });
+    if (r.status === 401) { gTok = null; ls.set("gtoken", null); throw { expired: true }; }
+    if (!r.ok) throw new Error(`Drive said ${r.status}`);
+    return r;
+  }
+  const DAPI = "https://www.googleapis.com/drive/v3/files", UAPI = "https://www.googleapis.com/upload/drive/v3/files";
+  async function findFile() {
+    if (fileId) {
+      try { const j = await (await gfetch(`${DAPI}/${fileId}?fields=id,trashed`)).json(); if (!j.trashed) return fileId; }
+      catch (e) { if (e && e.expired) throw e; }
+    }
+    const q = encodeURIComponent(`name='${DRIVE_FILE}' and trashed=false`);
+    const j = await (await gfetch(`${DAPI}?q=${q}&spaces=drive&orderBy=modifiedTime desc&fields=files(id)`)).json();
+    fileId = j.files && j.files[0] ? j.files[0].id : null; ls.set("fileId", fileId);
+    return fileId;
+  }
+  async function folderId() {
+    const q = encodeURIComponent(`name='${DRIVE_FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const j = await (await gfetch(`${DAPI}?q=${q}&spaces=drive&fields=files(id)`)).json();
+    if (j.files && j.files[0]) return j.files[0].id;
+    const c = await (await gfetch(`${DAPI}?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: DRIVE_FOLDER, mimeType: "application/vnd.google-apps.folder" }) })).json();
+    return c.id;
+  }
+  async function upload(data) {
+    const body = JSON.stringify(data);
+    if (fileId) { await gfetch(`${UAPI}/${fileId}?uploadType=media`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body }); return; }
+    const parent = await folderId(), bd = "pl" + Math.random().toString(36).slice(2);
+    const meta = { name: DRIVE_FILE, mimeType: "application/json", parents: [parent] };
+    const mp = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bd}--`;
+    const j = await (await gfetch(`${UAPI}?uploadType=multipart&fields=id`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${bd}` }, body: mp })).json();
+    fileId = j.id; ls.set("fileId", fileId);
+  }
+  let lastRemoteEnc = {}, forceUpload = false, justEntered = false, prevSyncPass = null;
+  const remoteWasEnc = id => !!lastRemoteEnc[id];
+  async function syncNow(fromSignIn) {
+    if (!driveOn()) return;
+    if (syncing) { syncAgain = true; return; }
+    if (!tokenOk()) { setSync("expired"); return; }
+    if (!navigator.onLine) { setSync("offline"); return; }
+    syncing = true; setSync("busy");
+    try {
+      const id = await findFile(), local = snapshot();
+      let merged = local, remoteSig = null;
+      if (id) {
+        let remote = await (await gfetch(`${DAPI}/${id}?alt=media`)).json();
+        lastRemoteEnc[id] = !!(remote && remote.encrypted);
+        if (remote && remote.app === "Pocket Ledger" && remote.encrypted) {
+          // The Drive copy is encrypted with a sync password
+          const pw = ls.get("syncPass") || prevSyncPass;
+          if (!pw) { setSync("needpass"); return; }
+          // Right after changing the password here, the Drive copy is still locked with the old one
+          try { remote = JSON.parse(await decrypt(remote, pw)); }
+          catch { try { if (!prevSyncPass) throw 0; remote = JSON.parse(await decrypt(remote, prevSyncPass)); }
+          catch { ls.set("syncPass", null); setSync("needpass", justEntered ? "that sync password didn't work" : "sync password changed, enter the new one"); justEntered = false; return; } }
+          justEntered = false;
+        }
+        if (remote && remote.app === "Pocket Ledger" && Array.isArray(remote.expenses)) { merged = mergeData(local, remote); remoteSig = dataSig(remote); }
+      }
+      if (dataSig(merged) !== dataSig(local)) { applyData(merged); remember(); writeLocal(); render(); }
+      const enc = state.meta.enc && state.meta.enc.on;
+      if (!enc && ls.get("syncPass")) ls.set("syncPass", null); // turned off on another device
+      if (forceUpload || dataSig(merged) !== remoteSig || (enc && id && !remoteWasEnc(id)) || (!enc && id && remoteWasEnc(id))) {
+        forceUpload = false;
+        if (enc) {
+          const pw = ls.get("syncPass");
+          if (!pw) { setSync("needpass"); return; }
+          await upload(JSON.parse(await encrypt(JSON.stringify(snapshot()), pw)));
+          prevSyncPass = null;
+        } else await upload(snapshot());
+      }
+      setSync("ok");
+      if (fromSignIn === true) toast(id ? "Connected. Your data is synced with Google Drive." : "Connected. Your data is now saved in Google Drive too.");
+    } catch (e) {
+      if (e && e.expired) setSync("expired");
+      else setSync(navigator.onLine ? "error" : "offline", e && e.message ? e.message : "");
+    } finally {
+      syncing = false;
+      if (syncAgain) { syncAgain = false; scheduleSync(300); }
+    }
+  }
+  const driveSynced = () => driveOn() && syncInfo.at && Date.now() - syncInfo.at < 3 * 86400000;
+  async function enterSyncPassword() {
+    const pw = await askPassword("open", { title: "Enter your sync password", text: "Your Google Drive copy is protected with a sync password. Enter it once on this device.", ok: "Unlock" });
+    if (pw === null) return;
+    ls.set("syncPass", pw); justEntered = true; syncNow();
+  }
+  $("driveBtn").onclick = () => { if (driveOn() && tokenOk()) { if (syncInfo.st === "needpass") enterSyncPassword(); else syncNow(); } else getToken(true); };
+  // Settings: turn the sync password on, change it, or turn it off
+  function renderSyncPw() {
+    const box = $("syncPwBox"); if (!box) return;
+    box.hidden = !driveOn();
+    const on = !!(state.meta.enc && state.meta.enc.on);
+    $("syncPwText").textContent = on
+      ? "On. The copy in your Google Drive is encrypted, so it can't be read without this password. Each new device asks for it once."
+      : "Off. The copy in your Google Drive is plain text: anyone who can open your Drive could read it. A sync password encrypts it.";
+    $("syncPwSet").textContent = on ? "Change password" : "Set a sync password";
+    $("syncPwOff").hidden = !on;
+  }
+  $("syncPwSet").onclick = async () => {
+    const pw = await askPassword("new", { title: "Set a sync password", ok: "Save password", noNone: true,
+      text: "This encrypts your data in Google Drive. Your other devices will ask for it once. If you forget it, you can't open the Drive copy, but each device keeps its own copy." });
+    if (!pw) return;
+    prevSyncPass = ls.get("syncPass"); ls.set("syncPass", pw); state.meta.enc = { on: true, at: Date.now() }; forceUpload = true;
+    writeLocal(); renderSyncPw(); syncNow();
+    toast("Sync password saved. Your Drive copy is now encrypted.");
+  };
+  $("syncPwOff").onclick = () => {
+    if (!confirm("Turn off the sync password? Your Google Drive copy will be saved as plain text again.")) return;
+    prevSyncPass = ls.get("syncPass"); ls.set("syncPass", null); state.meta.enc = { on: false, at: Date.now() }; forceUpload = true;
+    writeLocal(); renderSyncPw(); syncNow();
+    toast("Sync password turned off");
+  };
+  $("driveOff").onclick = () => {
+    if (!confirm("Stop syncing this device with Google Drive? Your data stays on this device and in Drive.")) return;
+    try { if (gTok && window.google && google.accounts && google.accounts.oauth2) google.accounts.oauth2.revoke(gTok.t, () => {}); } catch {}
+    gTok = null; ["gtoken", "drive", "fileId", "syncedAt", "syncPass"].forEach(k => ls.set(k, null)); fileId = null;
+    setSync("off"); toast("Disconnected from Google Drive");
+  };
+  window.addEventListener("online", () => scheduleSync(500));
   // ----- Password-protected backups (AES-GCM, key from the password with PBKDF2) -----
   const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
   const unb64 = str => Uint8Array.from(atob(str), ch => ch.charCodeAt(0));
@@ -2056,22 +2285,22 @@ dialog.pw .btn-row { margin-top: 12px; }
     return new TextDecoder().decode(pt);
   }
   // A small password dialog. mode "new" asks twice; resolves with the password, "" for no password, or null if cancelled.
-  function askPassword(mode) {
+  function askPassword(mode, o = {}) {
     return new Promise(resolve => {
       const dlg = document.createElement("dialog"); dlg.className = "pw";
       dlg.innerHTML = mode === "new" ? `
-        <h3>Protect this backup</h3>
-        <p>Choose a password. You'll need it to restore. If you forget it, the backup can't be opened by anyone, including you.</p>
+        <h3>${o.title || "Protect this backup"}</h3>
+        <p>${o.text || "Choose a password. You'll need it to restore. If you forget it, the backup can't be opened by anyone, including you."}</p>
         <div class="field"><label class="label-sm" for="pw1">Password</label><input id="pw1" type="password" autocomplete="new-password"></div>
         <div class="field"><label class="label-sm" for="pw2">Type it again</label><input id="pw2" type="password" autocomplete="new-password"></div>
         <div class="form-msg" id="pwMsg" role="status"></div>
-        <div class="btn-row"><button class="btn-primary" type="button" id="pwOk">Save backup</button><button class="btn-ghost" type="button" id="pwCancel">Cancel</button></div>
-        <button class="link-btn" type="button" id="pwNone" style="margin-top:12px">Save without a password</button>` : `
-        <h3>Enter backup password</h3>
-        <p>This backup is password protected.</p>
+        <div class="btn-row"><button class="btn-primary" type="button" id="pwOk">${o.ok || "Save backup"}</button><button class="btn-ghost" type="button" id="pwCancel">Cancel</button></div>
+        ${o.noNone ? "" : '<button class="link-btn" type="button" id="pwNone" style="margin-top:12px">Save without a password</button>'}` : `
+        <h3>${o.title || "Enter backup password"}</h3>
+        <p>${o.text || "This backup is password protected."}</p>
         <div class="field"><label class="label-sm" for="pw1">Password</label><input id="pw1" type="password" autocomplete="current-password"></div>
         <div class="form-msg" id="pwMsg" role="status"></div>
-        <div class="btn-row"><button class="btn-primary" type="button" id="pwOk">Restore</button><button class="btn-ghost" type="button" id="pwCancel">Cancel</button></div>`;
+        <div class="btn-row"><button class="btn-primary" type="button" id="pwOk">${o.ok || "Restore"}</button><button class="btn-ghost" type="button" id="pwCancel">Cancel</button></div>`;
       document.body.appendChild(dlg);
       const close = v => { dlg.close(); dlg.remove(); resolve(v); };
       const msg = t => { const m = dlg.querySelector("#pwMsg"); m.textContent = t; m.className = "form-msg err"; };
@@ -2137,7 +2366,7 @@ dialog.pw .btn-row { margin-top: 12px; }
     if (!Array.isArray(d.expenses)) { toast("That file isn't a Pocket Ledger backup."); return; }
     const has = state.expenses.length || state.bills.length || state.account;
     if (has && !confirm(`Replace everything on this ${DEVICE} with the backup from ${String(d.exportedAt || "").slice(0, 10) || "that file"}?`)) return;
-    applyData(d); save();
+    applyData(d); markAllNew(); writeLocal(); scheduleSync(500);
     try { localStorage.setItem(KEY + ".lastBackup", new Date().toISOString()); } catch {}
     state.month = monthKey(todayStr()); render(); autopost();
     toast(`Restored ${d.expenses.length} expenses, ${(d.bills || []).length} bills and paydays`);
@@ -2416,17 +2645,20 @@ dialog.pw .btn-row { margin-top: 12px; }
   state.mode = "local";
   state.loaded = { expenses: true, income: true, bills: true, transfers: true };
   try { const raw = localStorage.getItem(KEY); if (raw) applyData(JSON.parse(raw)); else state.prefs.roundUp = false; } catch {}
+  remember();
+  showSync();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   render();
   autopost();
   // Installed apps stay open in the background for days: when the app is brought back, or a new day starts
   // while it's open, refresh everything and post that day's autopay bills and paydays
   let lastDay = todayStr();
-  const catchUp = () => { if (document.hidden) return; lastDay = todayStr(); render(); autopost(); };
+  const catchUp = () => { if (document.hidden) return; lastDay = todayStr(); render(); autopost(); scheduleSync(800); };
   document.addEventListener("visibilitychange", catchUp);
   window.addEventListener("focus", catchUp);
   window.addEventListener("pageshow", e => { if (e.persisted) catchUp(); });
   setInterval(() => { if (todayStr() !== lastDay) catchUp(); }, 60000);
+  scheduleSync(1200);
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
 </script>

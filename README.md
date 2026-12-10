@@ -5,7 +5,7 @@ A simple money tracker for your checking account. See your balance today, what's
 **Open the app:** https://junkin25.github.io/pocket-ledger/
 
 - Free, with no account or sign-up.
-- Your data is saved **only on your own device**. Nobody else can see it, including the person who shared this link.
+- Your data is saved **on your own device**, and optionally in **your own Google Drive** so your phone and computer stay in sync. Nobody else can see it, including the person who shared this link.
 - Works offline once installed.
 
 ---
@@ -34,7 +34,7 @@ A simple money tracker for your checking account. See your balance today, what's
 ### Firefox or any other browser
 Just bookmark the link. Everything works, but it opens as a normal web page instead of an installed app.
 
-> **Each device keeps its own data.** Your phone and computer do not sync. Pick one main device to log on. To move your data to another device, see "Backups" below.
+> **Each device keeps its own data** unless you connect Google Drive (see "Sync with Google Drive" below). Without Drive, pick one main device to log on, or move data between devices with Back up and Restore.
 
 ---
 
@@ -141,9 +141,34 @@ Under **Add an expense**, tap **Edit categories** to:
 
 ---
 
-## 4. Backups (important)
+## 4. Sync with Google Drive (optional)
 
-Your data lives only in this app on this device. If you clear your browser data, reset or lose the device, it's gone unless you have a backup.
+Connect Google Drive to use the same data on your phone, computer and tablet, and to keep a copy safe if you lose a device. Your data goes to **your own** Google Drive; nobody else can see it.
+
+### Connect
+1. Tap **Connect Google Drive** at the top and choose your Google account.
+2. Allow access. The app can only see and change the files **it creates**, not anything else in your Drive.
+3. The status next to it changes to **Drive · synced** with the time. In your Drive you'll find a **Pocket Ledger** folder with `pocket-ledger-data.json`.
+4. On each other device, open the app and tap **Connect Google Drive** with the same account. Your data appears.
+
+Changes save to Drive a few seconds after you make them, and each time you open the app it picks up changes from your other devices. If you edit on two devices before they sync, the changes are combined, not overwritten. The app still works offline and syncs when you're back online.
+
+If the status says **sign in again to sync** (Google sign-ins last about an hour), tap **Sign in to sync**. Nothing is lost while it waits.
+
+### Sync password (recommended)
+Without one, the file in your Drive is plain text: anyone who can open your Google Drive could read it. To encrypt it:
+1. Tap **Settings** (under your balance), then **Set a sync password**.
+2. Your other devices will show **Enter sync password**. Type it once on each.
+
+If you forget the sync password, the Drive copy can't be opened, but each device keeps its own copy. You can change it or turn it off in **Settings**. Turning on **2-Step Verification** for your Google account is also a good idea.
+
+To stop syncing a device, tap **Disconnect**. Your data stays on the device and in Drive.
+
+---
+
+## 5. Backups (important)
+
+Without Google Drive, your data lives only in this app on this device. If you clear your browser data, reset or lose the device, it's gone unless you have a backup. With Drive, a backup file still protects you from mistakes, like deleting the wrong entries, which sync to every device.
 
 ### Make a backup (weekly)
 Tap **Back up** at the top. You'll be asked to choose a **password** for the backup (recommended). The file is then encrypted, so anyone who gets hold of it sees only scrambled text. **If you forget the password, the backup can't be opened by anyone, including you**, so store it in a password manager or somewhere safe. You can also choose **Save without a password**.
@@ -154,7 +179,7 @@ Then:
 
 The backup is a file named like `pocket-ledger-backup-2026-12-02.txt`.
 
-The app reminds you if you haven't backed up in 7 days.
+The app reminds you if you haven't backed up in 7 days (30 days if you're synced with Google Drive).
 
 ### Restore a backup, or move to a new device
 1. Install the app on the new device.
@@ -167,16 +192,17 @@ Restore **replaces** everything on that device with the backup.
 
 ---
 
-## 5. Troubleshooting
+## 6. Troubleshooting
 
 | Problem | Fix |
 |---|---|
 | No "Install app" option | Use Chrome or Edge (Safari on iPhone), and make sure the address starts with `https://`. |
 | My entries disappeared | Browser data was cleared. Tap **Restore** with your latest backup. |
-| Phone and computer show different numbers | They don't sync. Pick one main device, or move data with Back up and Restore. |
+| Phone and computer show different numbers | Connect Google Drive on both, or tap **Sync now** on each. Without Drive they don't sync. |
+| "Sign in to sync" or "Enter sync password" | Tap the button next to the status and sign in, or type your sync password. |
 | Balance doesn't match the bank | Check for pending purchases, then tap **Update balance** with your bank's current balance. |
 | An autopay bill shows on the wrong day | Edit the bill's day under **Manage bills & paydays**. |
 
 ---
 
-*Your data is stored only in your browser on your device. This site never receives or saves it.*
+*Your data is stored in your browser on your device and, if you connect it, in your own Google Drive. This site never receives or saves it. See the [privacy policy](https://junkin25.github.io/pocket-ledger/privacy.html).*
