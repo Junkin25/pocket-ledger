@@ -4,6 +4,8 @@ A simple money tracker for your checking account. See your balance today, what's
 
 **Open the app:** https://junkin25.github.io/pocket-ledger/
 
+**Easy-to-read help page:** https://junkin25.github.io/pocket-ledger/help.html
+
 - Free, with no account or sign-up.
 - Your data is saved **on your own device**, and optionally in **your own Google Drive** so your phone and computer stay in sync. Nobody else can see it, including the person who shared this link.
 - Works offline once installed.

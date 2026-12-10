@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Ledger Help</title>
+<meta name="theme-color" content="#0b6e66">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Pocket Ledger help: same colors and type as the app, a calm single column for reading */
+:root { --bg: #f3f6f5; --surface: #fff; --sunk: #e8eeec; --ink: #15211e; --muted: #5b6b67; --line: #d3dcd9; --accent: #0b6e66; --accent-soft: #d4ece8; --warn: #b7791f;
+  --f-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif; --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0f1514; --surface: #172120; --sunk: #1f2b29; --ink: #e6efec; --muted: #94a5a0; --line: #2c3a37; --accent: #3fc1b3; --accent-soft: #163a36; --warn: #e3a948; color-scheme: dark; } }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 64px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--f-body); overflow-x: clip; }
+header.top { background: var(--accent); color: #fff; padding: 28px max(5vw, 16px) 24px; }
+header.top .in, main, nav.toc .in { max-width: 760px; margin: 0 auto; }
+header.top h1 { font: 700 clamp(30px, 6vw, 44px)/1.05 var(--f-display); margin: 0 0 8px; letter-spacing: -0.01em; }
+header.top p { margin: 0 0 16px; max-width: 60ch; opacity: .92; }
+.open { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 10px; background: #fff; color: var(--accent); font-weight: 600; text-decoration: none; }
+nav.toc { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--line); }
+nav.toc .in { display: flex; gap: 6px; overflow-x: auto; padding: 8px max(5vw, 16px); scrollbar-width: none; }
+nav.toc a { flex: none; padding: 6px 12px; border-radius: 999px; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 500; border: 1px solid var(--line); background: var(--bg); }
+nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
+main { padding: 8px max(5vw, 16px) 64px; }
+h2 { font: 500 26px/1.15 var(--f-display); margin: 44px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+h3 { font: 600 18px/1.3 var(--f-body); margin: 26px 0 8px; }
+p, li { max-width: 68ch; }
+ul, ol { padding-left: 1.3em; } li { margin: 4px 0; }
+a { color: var(--accent); }
+code { font-family: var(--f-mono); font-size: .9em; background: var(--sunk); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+blockquote { margin: 16px 0; padding: 12px 16px; background: var(--accent-soft); border-radius: 10px; }
+blockquote p { margin: 0; }
+hr { display: none; }
+.tbl { overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { background: var(--sunk); font-weight: 600; font-size: 13px; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 500; min-width: 9em; }
+footer { max-width: 760px; margin: 0 auto; padding: 0 max(5vw, 16px) 40px; color: var(--muted); font-size: 14px; }
+@media (max-width: 600px) { table { font-size: 14px; } th, td { padding: 8px 10px; } td:first-child { min-width: 7.5em; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <h1>Pocket Ledger help</h1>
+  <p>A free money tracker for your checking account: your balance today, what's coming up, and where it's heading. Your data stays on your own device, and in your own Google Drive if you choose.</p>
+  <a class="open" href="./">Open Pocket Ledger</a>
+</div></header>
+<nav class="toc" aria-label="Sections"><div class="in"><a href="#1-install-the-app">Install the app</a><a href="#2-set-up-your-finances-about-15-minutes-once">Set up your finances</a><a href="#3-everyday-use-about-a-minute-a-day">Everyday use</a><a href="#4-sync-with-google-drive-optional">Sync with Google Drive</a><a href="#5-backups-important">Backups</a><a href="#6-troubleshooting">Troubleshooting</a></div></nav>
+<main>
+<p><strong>Easy-to-read help page:</strong> https://junkin25.github.io/pocket-ledger/help.html</p>
+<ul>
+<li>Free, with no account or sign-up.</li>
+<li>Your data is saved <strong>on your own device</strong>, and optionally in <strong>your own Google Drive</strong> so your phone and computer stay in sync. Nobody else can see it, including the person who shared this link.</li>
+<li>Works offline once installed.</li>
+</ul>
+<hr />
+<h2 id="1-install-the-app">1. Install the app</h2>
+<h3>Android (Chrome)</h3>
+<ol>
+<li>Open the link above in <strong>Chrome</strong>.</li>
+<li>Tap <strong>⋮</strong> (top right), then <strong>Install app</strong>. On some phones it's <strong>Add to Home screen</strong>, then <strong>Install</strong>.</li>
+<li>Open Pocket Ledger from your home screen.</li>
+</ol>
+<h3>iPhone or iPad (Safari)</h3>
+<ol>
+<li>Open the link in <strong>Safari</strong>. Other browsers on iPhone can't install apps.</li>
+<li>Tap the <strong>Share</strong> button (the square with an arrow).</li>
+<li>Scroll down, tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+</ol>
+<h3>Windows or Mac: Google Chrome</h3>
+<ol>
+<li>Open the link in Chrome.</li>
+<li>Click the <strong>install icon</strong> at the right end of the address bar, or go to <strong>⋮ → Cast, save and share → Install page as app</strong>.</li>
+<li>It opens in its own window and appears in your Start menu or Applications.</li>
+</ol>
+<h3>Windows or Mac: Microsoft Edge</h3>
+<ol>
+<li>Open the link in Edge.</li>
+<li>Click <strong>⋯ → Apps → Install this site as an app</strong>.</li>
+</ol>
+<h3>Firefox or any other browser</h3>
+<p>Just bookmark the link. Everything works, but it opens as a normal web page instead of an installed app.</p>
+<blockquote>
+<p><strong>Each device keeps its own data</strong> unless you connect Google Drive (see "Sync with Google Drive" below). Without Drive, pick one main device to log on, or move data between devices with Back up and Restore.</p>
+</blockquote>
+<hr />
+<h2 id="2-set-up-your-finances-about-15-minutes-once">2. Set up your finances (about 15 minutes, once)</h2>
+<p>Have your banking app open. Do these in order.</p>
+<h3>Step 1: Starting balance</h3>
+<ol>
+<li>Tap <strong>Set starting balance</strong>.</li>
+<li>Enter what your bank shows <strong>right now</strong>, and today's date.</li>
+</ol>
+<p>Everything is tracked from this point forward. Don't try to enter past months.</p>
+<h3>Step 2: Paydays</h3>
+<ol>
+<li>Tap <strong>Manage bills &amp; paydays</strong>.</li>
+<li>Set <strong>Type</strong> to <strong>Income (money in)</strong>.</li>
+<li>Enter the name (for example "Paycheck"), your <strong>take-home amount</strong> (after taxes, not gross), and how often it comes: <strong>Weekly</strong> on a weekday, or <strong>Monthly</strong> on a date.</li>
+<li>Tick <strong>Deposited automatically</strong> so it adds itself on payday, then tap <strong>Add</strong>.</li>
+</ol>
+<p>Add any other regular income the same way.</p>
+<h3>Step 3: Bills</h3>
+<p>In the same panel, with <strong>Type</strong> set to <strong>Bill (money out)</strong>, add every recurring bill: rent or mortgage, utilities, phone, internet, insurance, car payment, subscriptions, credit card payments.</p>
+<ul>
+<li><strong>Autopay on:</strong> your bank pays it automatically, and it's marked paid on its due date.</li>
+<li><strong>Autopay off:</strong> you pay it yourself. You'll get a reminder, then tap <strong>Mark paid</strong>. If a manual bill is due on a weekend, the reminder comes the Friday before.</li>
+<li><strong>Note:</strong> optional, for things like an account nickname or an interest rate. Never enter card or account numbers.</li>
+<li><strong>Rounding:</strong> if your bank rounds purchases and bills up to the next dollar (a "round-up" savings feature), turn on rounding in <strong>Settings</strong> so the app matches your bank. It's off for new users.</li>
+<li><strong>$0 bills:</strong> use $0 for a card with no balance. It shows as "Nothing due."</li>
+<li><strong>Bills that don't come every month:</strong> under <strong>Repeats</strong>, choose <strong>Every 3 months</strong>, <strong>Every 6 months</strong> or <strong>Yearly</strong>, then the day and the <strong>month</strong> it's next due (for Yearly, the month it's due). For example, car insurance every 6 months on the 12th, next due in March, appears in March and September.</li>
+</ul>
+<h3>Shortcut: import Steps 2–4 from a spreadsheet</h3>
+<p>Instead of typing each item, you can fill in a spreadsheet and import it all at once.</p>
+<ol>
+<li>Get the template: tap <strong>Manage bills &amp; paydays → Get the template</strong>, or download <a href="https://junkin25.github.io/pocket-ledger/bills-template.csv">bills-template.csv</a>.</li>
+<li>Open it in Excel or Google Sheets. Replace the example rows with your own, one bill, payday or savings transfer per row:</li>
+</ol>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>What to enter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td>e.g. Rent</td>
+</tr>
+<tr>
+<td>Type</td>
+<td><strong>Bill</strong>, <strong>Income</strong> or <strong>Savings</strong></td>
+</tr>
+<tr>
+<td>Amount</td>
+<td>e.g. 1200.00 (take-home amount for paychecks)</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>One of your categories, such as Housing or Utilities (blank for Income and Savings). Add any new ones in the app first; unknown names go to Other.</td>
+</tr>
+<tr>
+<td>Repeats</td>
+<td><strong>Monthly</strong>, <strong>Weekly</strong>, <strong>Every 3 months</strong>, <strong>Every 6 months</strong> or <strong>Yearly</strong></td>
+</tr>
+<tr>
+<td>Day</td>
+<td>1–31, or a weekday like <strong>Friday</strong> for weekly</td>
+</tr>
+<tr>
+<td>Month</td>
+<td>Only for Every 3 months, Every 6 months and Yearly: the month it's next due, like <strong>Mar</strong> (leave blank otherwise)</td>
+</tr>
+<tr>
+<td>Autopay</td>
+<td><strong>Yes</strong> if it happens automatically, <strong>No</strong> for a reminder</td>
+</tr>
+<tr>
+<td>Note</td>
+<td>Optional</td>
+</tr>
+</tbody>
+</table></div>
+<ol start="3">
+<li>Save it as <strong>CSV</strong>. In Excel: <strong>File → Save As → CSV</strong>. In Google Sheets: <strong>File → Download → Comma-separated values (.csv)</strong>.</li>
+<li>In the app, tap <strong>Manage bills &amp; paydays → Import from spreadsheet</strong> and pick the file.</li>
+<li>Check the preview. Rows with a problem are listed with what to fix, and bills you already have are skipped. Tap <strong>Add</strong> to finish.</li>
+</ol>
+<p>Importing only adds items. It never removes or replaces anything.</p>
+<h3>Step 4: Savings (optional)</h3>
+<ol>
+<li>Add your regular savings transfer with <strong>Type</strong> set to <strong>Savings transfer</strong>.</li>
+<li>Leave automatic <strong>off</strong> to get a reminder each time, with <strong>Mark done</strong> and <strong>Skip</strong> buttons. Turn it on if your bank moves the money for you.</li>
+</ol>
+<h3>Step 5: Credit cards (optional)</h3>
+<ol>
+<li>In <strong>Credit cards</strong>, tap <strong>Add card</strong>.</li>
+<li>Enter the balance and interest rate (APR) from your latest statement, and choose the bill that pays it.</li>
+</ol>
+<p>Each card then shows its payoff date and the interest left to pay.</p>
+<p><strong>Paying extra:</strong> add a bill named something like "Extra card payment." Extra payments go to the highest-rate card first. When a card is paid off, its payment rolls over to the next card.</p>
+<p><strong>Buying on a card:</strong> once you've added a card, the <strong>Add an expense</strong> form shows a <strong>Paid with</strong> menu. Choose the card instead of <strong>Checking account</strong>, and the purchase:
+- counts in your spending and categories like any other expense
+- is added to that card's balance (and its payoff date), instead of coming out of your checking balance
+- is tagged with the card's name in your expense list</p>
+<p>To change how something was paid, tap <strong>Edit</strong> on the expense and change <strong>Paid with</strong>. Rounding up never applies to card purchases.</p>
+<h3>Step 6 (optional): Make the categories yours</h3>
+<p>Under <strong>Add an expense</strong>, tap <strong>Edit categories</strong> to:
+- <strong>Add</strong> a category (for example Pets or Kids), with its own color.
+- <strong>Rename</strong> one. Past entries and bills move to the new name.
+- <strong>Change a color</strong> by tapping its color square.
+- <strong>Delete</strong> one you don't use. Anything filed under it moves to Other.</p>
+<h3>Step 7: Check it</h3>
+<ul>
+<li>The balance at the top should match your bank.</li>
+<li>Switch the chart to <strong>Next 3 mo</strong> to see your forecast. The low point warns you before money gets tight.</li>
+<li>Tap <strong>Settings</strong> (under your balance) to choose your alert level and how far ahead to look (the default is below $500 within 7 days), and to turn rounding up on or off.</li>
+</ul>
+<hr />
+<h2 id="3-everyday-use-about-a-minute-a-day">3. Everyday use (about a minute a day)</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>When this happens</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>You buy something</td>
+<td>Type the amount, pick a category, press <strong>Enter</strong>. Use <strong>Yesterday</strong> if you forgot.</td>
+</tr>
+<tr>
+<td>You pay a manual bill</td>
+<td>Tap <strong>Mark paid</strong> (change the amount if it was different).</td>
+</tr>
+<tr>
+<td>A paycheck arrives early</td>
+<td>Tap <strong>Got it early</strong> under Deposits.</td>
+</tr>
+<tr>
+<td>You move money to savings</td>
+<td>Tap <strong>Mark done</strong>, or <strong>Skip</strong> for that week.</td>
+</tr>
+<tr>
+<td>You order something that charges later</td>
+<td>Add it, tap <strong>Edit</strong>, tick <strong>Pending, not billed yet</strong>. When it's charged, tap <strong>Pending</strong> next to your balance to see every pending order (from any month) and tap <strong>Paid</strong>.</td>
+</tr>
+<tr>
+<td>You buy something on a credit card</td>
+<td>Add it as usual, and choose the card under <strong>Paid with</strong>.</td>
+</tr>
+<tr>
+<td>Your card statement arrives</td>
+<td>Tap <strong>Update balance</strong> on that card.</td>
+</tr>
+<tr>
+<td>A bill's amount or date changes</td>
+<td><strong>Manage bills &amp; paydays</strong>, then <strong>Edit</strong> that bill.</td>
+</tr>
+<tr>
+<td>You made a mistake</td>
+<td>Tap <strong>Edit</strong> or <strong>Delete</strong> on the entry.</td>
+</tr>
+<tr>
+<td>You want to see what's coming</td>
+<td>Tap <strong>Look ahead</strong> under your balance for a day-by-day list of the next 1, 2 or 4 weeks: every bill, payday and savings transfer, the balance after each day, and the lowest point. <strong>Copy as text</strong> lets you paste it into a message.</td>
+</tr>
+<tr>
+<td>Once a week</td>
+<td>Compare with your bank, and tap <strong>Update balance</strong> if it's off.</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="4-sync-with-google-drive-optional">4. Sync with Google Drive (optional)</h2>
+<p>Connect Google Drive to use the same data on your phone, computer and tablet, and to keep a copy safe if you lose a device. Your data goes to <strong>your own</strong> Google Drive; nobody else can see it.</p>
+<h3>Connect</h3>
+<ol>
+<li>Tap <strong>Connect Google Drive</strong> at the top and choose your Google account.</li>
+<li>Allow access. The app can only see and change the files <strong>it creates</strong>, not anything else in your Drive.</li>
+<li>The status next to it changes to <strong>Drive · synced</strong> with the time. In your Drive you'll find a <strong>Pocket Ledger</strong> folder with <code>pocket-ledger-data.json</code>.</li>
+<li>On each other device, open the app and tap <strong>Connect Google Drive</strong> with the same account. Your data appears.</li>
+</ol>
+<p>Changes save to Drive a few seconds after you make them, and each time you open the app it picks up changes from your other devices. If you edit on two devices before they sync, the changes are combined, not overwritten. The app still works offline and syncs when you're back online.</p>
+<p>If the status says <strong>sign in again to sync</strong> (Google sign-ins last about an hour), tap <strong>Sign in to sync</strong>. Nothing is lost while it waits.</p>
+<h3>Sync password (recommended)</h3>
+<p>Without one, the file in your Drive is plain text: anyone who can open your Google Drive could read it. To encrypt it:
+1. Tap <strong>Settings</strong> (under your balance), then <strong>Set a sync password</strong>.
+2. Your other devices will show <strong>Enter sync password</strong>. Type it once on each.</p>
+<p>If you forget the sync password, the Drive copy can't be opened, but each device keeps its own copy. You can change it or turn it off in <strong>Settings</strong>. Turning on <strong>2-Step Verification</strong> for your Google account is also a good idea.</p>
+<p>To stop syncing a device, tap <strong>Disconnect</strong>. Your data stays on the device and in Drive.</p>
+<hr />
+<h2 id="5-backups-important">5. Backups (important)</h2>
+<p>Without Google Drive, your data lives only in this app on this device. If you clear your browser data, reset or lose the device, it's gone unless you have a backup. With Drive, a backup file still protects you from mistakes, like deleting the wrong entries, which sync to every device.</p>
+<h3>Make a backup (weekly)</h3>
+<p>Tap <strong>Back up</strong> at the top. You'll be asked to choose a <strong>password</strong> for the backup (recommended). The file is then encrypted, so anyone who gets hold of it sees only scrambled text. <strong>If you forget the password, the backup can't be opened by anyone, including you</strong>, so store it in a password manager or somewhere safe. You can also choose <strong>Save without a password</strong>.</p>
+<p>Then:
+- <strong>Phone:</strong> your share menu opens. Pick <strong>Drive</strong>, <strong>Dropbox</strong>, <strong>OneDrive</strong>, email, or any storage app you use, and save the file there.
+- <strong>Computer:</strong> the file saves to your <strong>Downloads</strong> folder. Drag it into your cloud storage folder.</p>
+<p>The backup is a file named like <code>pocket-ledger-backup-2026-12-02.txt</code>.</p>
+<p>The app reminds you if you haven't backed up in 7 days (30 days if you're synced with Google Drive).</p>
+<h3>Restore a backup, or move to a new device</h3>
+<ol>
+<li>Install the app on the new device.</li>
+<li>Get the backup file onto it.</li>
+<li>Tap <strong>Restore</strong>, pick the file, and enter its password if it has one. On a phone, the file picker lets you open it straight from Drive or Dropbox: tap <strong>☰</strong> in the picker and choose the app.</li>
+</ol>
+<p>Restore <strong>replaces</strong> everything on that device with the backup.</p>
+<p><strong>Never share your backup file.</strong> It contains all your financial entries.</p>
+<hr />
+<h2 id="6-troubleshooting">6. Troubleshooting</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No "Install app" option</td>
+<td>Use Chrome or Edge (Safari on iPhone), and make sure the address starts with <code>https://</code>.</td>
+</tr>
+<tr>
+<td>My entries disappeared</td>
+<td>Browser data was cleared. Tap <strong>Restore</strong> with your latest backup.</td>
+</tr>
+<tr>
+<td>Phone and computer show different numbers</td>
+<td>Connect Google Drive on both, or tap <strong>Sync now</strong> on each. Without Drive they don't sync.</td>
+</tr>
+<tr>
+<td>"Sign in to sync" or "Enter sync password"</td>
+<td>Tap the button next to the status and sign in, or type your sync password.</td>
+</tr>
+<tr>
+<td>Balance doesn't match the bank</td>
+<td>Check for pending purchases, then tap <strong>Update balance</strong> with your bank's current balance.</td>
+</tr>
+<tr>
+<td>An autopay bill shows on the wrong day</td>
+<td>Edit the bill's day under <strong>Manage bills &amp; paydays</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<p><em>Your data is stored in your browser on your device and, if you connect it, in your own Google Drive. This site never receives or saves it. See the <a href="https://junkin25.github.io/pocket-ledger/privacy.html">privacy policy</a>.</em></p>
+</main>
+</body>
+</html>
