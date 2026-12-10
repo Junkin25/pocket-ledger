@@ -111,6 +111,13 @@ Each card then shows its payoff date and the interest left to pay.
 
 To change how something was paid, tap **Edit** on the expense and change **Paid with**. Rounding up never applies to card purchases.
 
+**Making an extra payment to a card:** tap **Pay** on the card (or pick the **Card payments** category in **Add an expense**). A **Pays off** menu appears instead of **Paid with**. Choose the card, enter the amount, and the payment:
+- comes out of your checking balance on its date
+- lowers that card's balance right away (or on its date, if you date it ahead), and moves its payoff date up
+- shows on the card as a payment, and in your expense list tagged **Pays off** and the card's name
+
+Leave **Pays off** on **(none)** for a card payment you don't want taken off a card's balance. To fix a payment, tap **Edit** on the expense and change **Pays off**. Deleting it puts the card balance and checking back. Use this for payments you make yourself; your regular card bill already lowers the card it's linked to.
+
 ### Step 6 (optional): Make the categories yours
 Under **Add an expense**, tap **Edit categories** to:
 - **Add** a category (for example Pets or Kids), with its own color.
@@ -135,6 +142,7 @@ Under **Add an expense**, tap **Edit categories** to:
 | You move money to savings | Tap **Mark done**, or **Skip** for that week. |
 | You order something that charges later | Add it, tap **Edit**, tick **Pending, not billed yet**. When it's charged, tap **Pending** next to your balance to see every pending order (from any month) and tap **Paid**. |
 | You buy something on a credit card | Add it as usual, and choose the card under **Paid with**. |
+| You make an extra card payment | Tap **Pay** on the card, enter the amount, press **Enter**. |
 | Your card statement arrives | Tap **Update balance** on that card. |
 | A bill's amount or date changes | **Manage bills & paydays**, then **Edit** that bill. |
 | You made a mistake | Tap **Edit** or **Delete** on the entry. |

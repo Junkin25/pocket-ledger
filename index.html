@@ -198,6 +198,8 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
 .pend-panel { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--sunk); border-radius: 8px; }
 .pend-panel .entry { border-top-color: var(--line); }
 .paid-with { margin: -4px 0 14px; }
+.pays-off { padding: 8px 10px; border: 1px solid var(--line, rgba(0,0,0,.15)); border-radius: 8px; }
+.pays-off .hint { margin-top: 4px; }
 .ahead { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--sunk); border-radius: 8px; }
 .ahead-top { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
 .ahead-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
@@ -415,6 +417,11 @@ dialog.pw .btn-row { margin-top: 12px; }
             <label class="label-sm" for="note">Note</label>
             <input id="note" name="note" placeholder="Where or what" maxlength="80">
           </div>
+        </div>
+        <div class="field paid-with pays-off" id="paysOffField" hidden>
+          <label class="label-sm" for="paysOff">Pays off</label>
+          <select id="paysOff"><option value="">(none)</option></select>
+          <div class="hint" id="paysOffHint">Comes out of checking and lowers this card's balance.</div>
         </div>
         <div class="field paid-with" id="paidWithField" hidden>
           <label class="label-sm" for="paidWith">Paid with</label>
@@ -706,12 +713,23 @@ dialog.pw .btn-row { margin-top: 12px; }
     return /Mobi|iPhone|Android/i.test(ua) ? "phone" : "computer";
   })();
   const cardName = id => ((state.debts || []).find(d => d.id === id) || {}).name || "Credit card";
-  // Keep the "Paid with" list in step with the cards; hidden when there are no cards
+  // A category for paying cards off (the built-in one is "Card payments"; still works if renamed, as long as it says "card")
+  const isCardPay = cat => /card/i.test(String(cat || ""));
+  // Keep the "Paid with" and "Pays off" lists in step with the cards; hidden when there are no cards.
+  // Pays off shows only for a card-payment category; Paid with shows for everything else.
   function fillPaidWith() {
+    const debts = state.debts || [], has = debts.length, pay = isCardPay(state.category);
+    const opts = debts.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
     const sel = $("paidWith"), v = sel.value;
-    sel.innerHTML = '<option value="">Checking account</option>' + (state.debts || []).map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
-    sel.value = (state.debts || []).some(d => d.id === v) ? v : "";
-    $("paidWithField").hidden = !(state.debts || []).length;
+    sel.innerHTML = '<option value="">Checking account</option>' + opts;
+    sel.value = !pay && debts.some(d => d.id === v) ? v : "";
+    $("paidWithField").hidden = !has || pay;
+    const po = $("paysOff"), pv = po.value;
+    po.innerHTML = '<option value="">(none)</option>' + opts;
+    po.value = pay && debts.some(d => d.id === pv) ? pv : "";
+    $("paysOffField").hidden = !has || !pay;
+    document.querySelector(".check.roundup").hidden = !state.prefs.roundUp || !!sel.value || !!po.value;
+    syncRoundup();
   }
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
@@ -883,7 +901,7 @@ dialog.pw .btn-row { margin-top: 12px; }
 
   function render() {
     // Keep a half-typed edit and the focused field while the lists redraw
-    if (state.editKey && $("edAmt")) state.editDraft = { amount: $("edAmt").value, date: $("edDate").value, note: $("edNote").value, category: $("edCat") ? $("edCat").value : undefined, pending: $("edPend") ? $("edPend").checked : undefined, card: $("edPaid") ? $("edPaid").value : undefined };
+    if (state.editKey && $("edAmt")) state.editDraft = { amount: $("edAmt").value, date: $("edDate").value, note: $("edNote").value, category: $("edCat") ? $("edCat").value : undefined, pending: $("edPend") ? $("edPend").checked : undefined, card: $("edPaid") ? $("edPaid").value : undefined, paysOff: $("edPays") ? $("edPays").value : undefined };
     const focusId = document.activeElement && /^ed[A-Z]/.test(document.activeElement.id || "") ? document.activeElement.id : null;
     const mk = state.month;
     const curMk = monthKey(todayStr());
@@ -949,7 +967,6 @@ dialog.pw .btn-row { margin-top: 12px; }
       <div class="stat"><span class="label-sm">Income</span><span class="v">${money(inc)}</span><span class="h">${deps.length} ${deps.length === 1 ? "deposit" : "deposits"}${(() => { const x = expectedIncome(mk).reduce((s, o) => s + o.b.amount, 0); return x ? ` · ${money0(x)} expected` : ""; })()}</span></div>`;
 
     fillPaidWith();
-    document.querySelector(".check.roundup").hidden = !state.prefs.roundUp || !!$("paidWith").value;
     renderAlerts();
     renderBalance(mk, dim);
     renderBills(mk);
@@ -966,13 +983,14 @@ dialog.pw .btn-row { margin-top: 12px; }
   // Inline editor shown under the entry being edited
   function editRow(coll, e) {
     if (state.editKey !== coll + "|" + e.id) return "";
-    const dr = state.editDraft || { amount: e.amount.toFixed(2), date: e.date, note: coll === "income" ? (e.source || "") : (e.note || ""), category: e.category, pending: !!e.pending, card: e.card || "" };
+    const dr = state.editDraft || { amount: e.amount.toFixed(2), date: e.date, note: coll === "income" ? (e.source || "") : (e.note || ""), category: e.category, pending: !!e.pending, card: e.card || "", paysOff: e.paysOff || "" };
     return `<div class="payedit">
       <div class="field"><label class="label-sm" for="edAmt">Amount ($)</label><input id="edAmt" inputmode="decimal" value="${esc(dr.amount)}"></div>
       <div class="field"><label class="label-sm" for="edDate">Date</label><input id="edDate" type="date" value="${esc(dr.date)}"></div>
       <div class="field"><label class="label-sm" for="edNote">${coll === "income" ? "Source" : "Note"}</label><input id="edNote" maxlength="80" value="${esc(dr.note)}"></div>
       ${coll === "expenses" ? `<div class="field"><label class="label-sm" for="edCat">Category</label><select id="edCat">${CATS.map(c => `<option${c.key === dr.category ? " selected" : ""}>${esc(c.key)}</option>`).join("")}</select></div>` : ""}
-      ${coll === "expenses" && !e.billId && (state.debts || []).length ? `<div class="field"><label class="label-sm" for="edPaid">Paid with</label><select id="edPaid"><option value="">Checking account</option>${state.debts.map(d => `<option value="${esc(d.id)}"${d.id === dr.card ? " selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div>` : ""}
+      ${coll === "expenses" && !e.billId && (state.debts || []).length && isCardPay(dr.category) ? `<div class="field"><label class="label-sm" for="edPays">Pays off</label><select id="edPays"><option value="">(none)</option>${state.debts.map(d => `<option value="${esc(d.id)}"${d.id === dr.paysOff ? " selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div>` : ""}
+      ${coll === "expenses" && !e.billId && (state.debts || []).length && !isCardPay(dr.category) ? `<div class="field"><label class="label-sm" for="edPaid">Paid with</label><select id="edPaid"><option value="">Checking account</option>${state.debts.map(d => `<option value="${esc(d.id)}"${d.id === dr.card ? " selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div>` : ""}
       ${coll === "expenses" && !e.billId ? `<label class="field" style="flex-direction:row;align-items:center;gap:6px;white-space:nowrap"><input id="edPend" type="checkbox"${dr.pending ? " checked" : ""}> Pending, not billed yet</label>` : ""}
       <button class="act primary" type="button" data-edsave="1">Save changes</button>
       <button class="act" type="button" data-edcancel="1">Cancel</button>
@@ -1112,7 +1130,7 @@ dialog.pw .btn-row { margin-top: 12px; }
       return `<div class="entry" style="--cc: ${catColor(e.category)}">
         <div class="d"><b>${d}</b>${wd}</div>
         <div class="what"><div class="n">${esc(e.note || e.category)}</div>
-          <div class="c"><i></i>${esc(e.category)}${e.billId ? '<span class="tag">Bill</span>' : ""}${e.pending ? '<span class="tag">Pending</span>' : ""}${e.card ? `<span class="tag">${esc(cardName(e.card))}</span>` : ""}${e.example ? '<span class="tag">Example</span>' : ""}</div></div>
+          <div class="c"><i></i>${esc(e.category)}${e.billId ? '<span class="tag">Bill</span>' : ""}${e.pending ? '<span class="tag">Pending</span>' : ""}${e.card ? `<span class="tag">${esc(cardName(e.card))}</span>` : ""}${e.paysOff ? `<span class="tag">Pays off ${esc(cardName(e.paysOff))}</span>` : ""}${e.example ? '<span class="tag">Example</span>' : ""}</div></div>
         <div class="a">${money(e.amount)}</div>
         ${e.pending ? `<div class="btns"><button class="act primary" type="button" data-paid="${esc(e.id)}" aria-label="${esc(e.note || e.category)} ${money(e.amount)} has been billed">Paid</button><button class="del" type="button" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.note || e.category)} ${money(e.amount)}">Delete</button></div>`
           : entryButtons(e.id, `${esc(e.note || e.category)} ${money(e.amount)}`)}
@@ -1430,6 +1448,7 @@ dialog.pw .btn-row { margin-top: 12px; }
       const b = ev.target.closest(".chip"); if (!b) return;
       state.category = b.dataset.cat;
       $("catChips").querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.cat === state.category));
+      fillPaidWith();
     };
   }
 
@@ -1443,11 +1462,12 @@ dialog.pw .btn-row { margin-top: 12px; }
   const roundUpOf = amt => Math.round((Math.ceil(amt - 1e-9) - amt) * 100) / 100;
   function syncRoundup() {
     const amt = Math.round(parseFloat(($("amount").value || "").replace(/[$,\s]/g, "")) * 100) / 100;
-    const ru = state.prefs.roundUp && !$("paidWith").value && isFinite(amt) && amt > 0 ? roundUpOf(amt) : null;
+    const ru = state.prefs.roundUp && !$("paidWith").value && !$("paysOff").value && isFinite(amt) && amt > 0 ? roundUpOf(amt) : null;
     $("ruAmt").textContent = ru ? `→ ${money(amt + ru)}` : "";
   }
   $("amount").addEventListener("input", syncRoundup);
-  $("paidWith").addEventListener("change", () => { document.querySelector(".check.roundup").hidden = !state.prefs.roundUp || !!$("paidWith").value; syncRoundup(); });
+  $("paidWith").addEventListener("change", fillPaidWith);
+  $("paysOff").addEventListener("change", fillPaidWith);
   document.querySelector(".quickdates").addEventListener("click", ev => {
     const b = ev.target.closest("[data-qd]"); if (!b) return;
     $("date").value = addDays(todayStr(), Number(b.dataset.qd));
@@ -1462,15 +1482,16 @@ dialog.pw .btn-row { margin-top: 12px; }
     const date = $("date").value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { msg.textContent = "Pick a date for this expense."; msg.classList.add("err"); return; }
     const entry = { date, amount, category: state.category, note: $("note").value.trim(), createdAt: new Date().toISOString() };
-    const card = $("paidWith").value;
-    if (card) entry.card = card; // bought on a credit card: counts as spending, adds to the card instead of leaving checking
+    const card = $("paidWith").value, payTo = isCardPay(state.category) ? $("paysOff").value : "";
+    if (card && !payTo) entry.card = card; // bought on a credit card: counts as spending, adds to the card instead of leaving checking
+    if (payTo) entry.paysOff = payTo; // a payment to a card: leaves checking and lowers that card's balance
     const ru = roundUpOf(amount);
-    if (!card && state.prefs.roundUp && $("roundup").checked && ru > 0) entry.amount = Math.round((amount + ru) * 100) / 100;
+    if (!card && !payTo && state.prefs.roundUp && $("roundup").checked && ru > 0) entry.amount = Math.round((amount + ru) * 100) / 100;
     $("addBtn").disabled = true;
     try {
       await addDoc("expenses", entry);
       $("amount").value = ""; $("note").value = ""; syncRoundup();
-      msg.textContent = ""; toast(`Added ${money(entry.amount)} to ${entry.category}` + (card ? ` on ${cardName(card)}` : "") + (entry.amount !== amount ? ` (rounded up from ${money(amount)})` : ""));
+      msg.textContent = ""; toast(`Added ${money(entry.amount)} to ${entry.category}` + (entry.card ? ` on ${cardName(card)}` : "") + (payTo ? `, paying off ${cardName(payTo)}` : "") + (entry.amount !== amount ? ` (rounded up from ${money(amount)})` : ""));
       if (monthKey(date) !== state.month) { state.month = monthKey(date); render(); }
       $("amount").focus();
     } catch (err) {
@@ -1545,8 +1566,15 @@ dialog.pw .btn-row { margin-top: 12px; }
     // Payments already made and purchases already charged
     [...state.expenses.filter(e => e.billId && e.date <= t && (extraIds.has(e.billId) || st.some(s => s.d.billId === e.billId))).map(e => ({ e })),
      ...state.charges.filter(c => st.some(s => s.d.id === c.debtId)).map(c => ({ e: c, charge: true })),
-     ...state.expenses.filter(e => e.card && st.some(s => s.d.id === e.card)).map(e => ({ e: { ...e, debtId: e.card }, charge: true }))]
-      .sort((a, b) => a.e.date.localeCompare(b.e.date) || (b.charge ? 1 : 0) - (a.charge ? 1 : 0)).forEach(({ e, charge }) => {
+     ...state.expenses.filter(e => e.card && st.some(s => s.d.id === e.card)).map(e => ({ e: { ...e, debtId: e.card }, charge: true })),
+     ...state.expenses.filter(e => e.paysOff && !e.card && e.date <= t && st.some(s => s.d.id === e.paysOff)).map(e => ({ e, direct: true }))]
+      .sort((a, b) => a.e.date.localeCompare(b.e.date) || (b.charge ? 1 : 0) - (a.charge ? 1 : 0)).forEach(({ e, charge, direct }) => {
+        if (direct) { // a payment entered with Pays off: comes straight off that card; anything over the balance goes to the next card
+          const s = st.find(s => s.d.id === e.paysOff); if (!after(s, e)) return;
+          const y = Math.min(e.amount, s.bal); s.bal = r2(s.bal - y); s.paid += y;
+          if (e.amount - y > 0.005) spread(r2(e.amount - y), e);
+          return;
+        }
         if (charge) { const s = st.find(s => s.d.id === e.debtId); if (after(s, e)) { s.bal = r2(s.bal + e.amount); s.charged += e.amount; } return; }
         if (extraIds.has(e.billId)) { spread(e.amount, e); return; }
         const s = st.find(s => s.d.billId === e.billId); if (!s || !after(s, e)) return;
@@ -1561,10 +1589,12 @@ dialog.pw .btn-row { margin-top: 12px; }
     const pm = paidMap(), end = addMonthsStr(t, 180), ev = [];
     st.forEach(s => { if (s.b) occurrences(s.b, t, end).forEach(due => { if (!pm.has(s.b.id + "|" + due)) ev.push({ due, s, amt: postedAmount(s.b) }); }); });
     xb.forEach(b => occurrences(b, t, end).forEach(due => { if (!pm.has(b.id + "|" + due)) ev.push({ due, extra: true, amt: postedAmount(b) }); }));
+    state.expenses.filter(e => e.paysOff && !e.card && e.date > t).forEach(e => { const s = st.find(s => s.d.id === e.paysOff); if (s) ev.push({ due: e.date, direct: s, amt: e.amount }); });
     ev.sort((a, b) => a.due.localeCompare(b.due) || (a.extra ? 1 : 0) - (b.extra ? 1 : 0));
     for (const x of ev) {
       if (st.every(s => s.bal <= 0.005)) break;
       if (x.extra) { spread(x.amt, null, x.due); continue; }
+      if (x.direct) { const s = x.direct, y = Math.min(x.amt, s.bal); s.bal = r2(s.bal - y); if (s.bal <= 0.005 && y > 0) s.payoff = x.due; if (x.amt - y > 0.005) spread(r2(x.amt - y), null, x.due); continue; }
       const s = x.s;
       if (s.bal <= 0.005) { spread(x.amt, null, x.due); continue; } // paid-off card: its payment rolls over
       const i = r2(s.bal * s.r); s.intLeft += i;
@@ -1601,9 +1631,10 @@ dialog.pw .btn-row { margin-top: 12px; }
         <div class="debt-meta${!isFinite(s.months) ? " warn" : ""}">${s.pay ? `${money(s.pay)} a month${s.extra ? "" : " · "}` : ""}${s.extra ? `${s.pay ? " + " : ""}${s.extra} extra · ` : ""}${when}</div>
         <div class="debt-meta">${Math.round(pct)}% paid off · ${money(d.balance)} on ${shortDate(d.asOf)}${s.paid ? `, ${money(s.paid)} paid since` : ""}${s.charged ? `, ${money(s.charged)} in purchases` : ""}</div>
         ${[...state.charges.filter(c => c.debtId === d.id && chargeAfter(d, c)).map(c => ({ c, attr: "data-chgdel" })),
-           ...state.expenses.filter(e => e.card === d.id && chargeAfter(d, e)).map(c => ({ c, attr: "data-expdel" }))]
-          .sort((a, b) => b.c.date.localeCompare(a.c.date)).map(({ c, attr }) => `<div class="debt-meta" style="display:flex;align-items:center;gap:8px"><span style="flex:1">${shortDate(c.date)} · ${esc(c.note || c.category || "Purchase")}${attr === "data-expdel" ? ` <span class="tag">${esc(c.category)}</span>` : ""}</span><b>+${money(c.amount)}</b><button class="del" type="button" ${attr}="${esc(c.id)}" aria-label="Remove ${esc(c.note || "purchase")} ${money(c.amount)}">Remove</button></div>`).join("")}
-        <div class="btns"><button class="act" type="button" data-debtchg="${esc(d.id)}">Add purchase</button><button class="act" type="button" data-debtupd="${esc(d.id)}">Update balance</button><button class="del" type="button" data-debtdel="${esc(d.id)}" aria-label="Remove ${esc(d.name)}">Remove</button></div>
+           ...state.expenses.filter(e => e.card === d.id && chargeAfter(d, e)).map(c => ({ c, attr: "data-expdel" })),
+           ...state.expenses.filter(e => e.paysOff === d.id && !e.card && chargeAfter(d, e)).map(c => ({ c, attr: "data-expdel", pay: true }))]
+          .sort((a, b) => b.c.date.localeCompare(a.c.date)).map(({ c, attr, pay }) => `<div class="debt-meta" style="display:flex;align-items:center;gap:8px"><span style="flex:1">${shortDate(c.date)} · ${esc(c.note || (pay ? "Payment" : c.category) || "Purchase")}${pay ? ` <span class="tag">Payment${c.date > todayStr() ? ", scheduled" : ""}</span>` : attr === "data-expdel" ? ` <span class="tag">${esc(c.category)}</span>` : ""}</span><b>${pay ? "−" : "+"}${money(c.amount)}</b><button class="del" type="button" ${attr}="${esc(c.id)}" ${pay ? "data-pay=\"1\" " : ""}aria-label="Remove ${esc(c.note || (pay ? "payment" : "purchase"))} ${money(c.amount)}">Remove</button></div>`).join("")}
+        <div class="btns"><button class="act" type="button" data-debtchg="${esc(d.id)}">Add purchase</button><button class="act" type="button" data-debtpay="${esc(d.id)}">Pay</button><button class="act" type="button" data-debtupd="${esc(d.id)}">Update balance</button><button class="del" type="button" data-debtdel="${esc(d.id)}" aria-label="Remove ${esc(d.name)}">Remove</button></div>
         ${editing ? `<div class="payedit">
           <div class="field"><label class="label-sm" for="dbBal">Balance on statement ($)</label><input id="dbBal" inputmode="decimal" value="${esc(keep ? keep.bal : s.bal.toFixed(2))}"></div>
           <div class="field"><label class="label-sm" for="dbApr">Interest rate (%)</label><input id="dbApr" inputmode="decimal" value="${esc(keep ? keep.apr : String(d.apr))}"></div>
@@ -1656,7 +1687,18 @@ dialog.pw .btn-row { margin-top: 12px; }
         return;
       }
       xd.disabled = true;
-      try { await delDoc("expenses", xd.dataset.expdel); toast("Purchase removed from the card and your expenses"); } catch { xd.disabled = false; toast("Couldn't remove it. Try again."); }
+      try { await delDoc("expenses", xd.dataset.expdel); toast(xd.dataset.pay ? "Payment removed. The card balance and checking are back where they were" : "Purchase removed from the card and your expenses"); } catch { xd.disabled = false; toast("Couldn't remove it. Try again."); }
+      return;
+    }
+    const py = ev.target.closest("[data-debtpay]");
+    if (py) { // open Add an expense as a payment to this card
+      const cat = (CATS.find(c => c.key === "Card payments") || CATS.find(c => isCardPay(c.key)) || {}).key;
+      if (!cat) { toast("Add a category with \"card\" in its name to record card payments."); return; }
+      state.category = cat; buildChips(); fillPaidWith();
+      $("paysOff").value = py.dataset.debtpay; fillPaidWith();
+      if (!$("date").value) $("date").value = todayStr();
+      $("addForm").scrollIntoView({ behavior: "smooth", block: "start" });
+      $("amount").focus({ preventScroll: true });
       return;
     }
     const cg = ev.target.closest("[data-debtchg]"), cs = ev.target.closest("[data-chgsave]"), cc = ev.target.closest("[data-chgcancel]"), cd = ev.target.closest("[data-chgdel]");
@@ -1730,7 +1772,12 @@ dialog.pw .btn-row { margin-top: 12px; }
     if (coll === "income") patch.source = note || "Deposit"; else patch.note = note;
     if (coll === "expenses" && $("edCat")) patch.category = $("edCat").value;
     if (coll === "expenses" && $("edPend")) patch.pending = $("edPend").checked;
-    if (coll === "expenses" && $("edPaid")) patch.card = $("edPaid").value || null;
+    if (coll === "expenses" && !state.expenses.find(x => x.id === id)?.billId && (state.debts || []).length) {
+      // Only one of the two applies: a card-payment category uses Pays off, anything else uses Paid with
+      const pay = isCardPay(patch.category);
+      patch.paysOff = pay && $("edPays") ? $("edPays").value || null : null;
+      patch.card = !pay && $("edPaid") ? $("edPaid").value || null : null;
+    }
     sv.disabled = true;
     try {
       await updDoc(coll, id, patch);
@@ -1740,6 +1787,8 @@ dialog.pw .btn-row { margin-top: 12px; }
     } catch { sv.disabled = false; toast("Couldn't save that change. Try again."); }
   };
   $("entries").addEventListener("click", onEdit("expenses"));
+  // Switching an entry to or from a card-payment category swaps Paid with for Pays off
+  $("entries").addEventListener("change", ev => { if (ev.target.id === "edCat") render(); });
   // A pending purchase has now been billed by the store
   $("entries").addEventListener("click", async ev => {
     const btn = ev.target.closest("[data-paid]"); if (!btn) return;
