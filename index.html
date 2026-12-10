@@ -197,6 +197,22 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
 .pend-panel { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--sunk); border-radius: 8px; }
 .pend-panel .entry { border-top-color: var(--line); }
 .paid-with { margin: -4px 0 14px; }
+.ahead { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--sunk); border-radius: 8px; }
+.ahead-top { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.ahead-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.ahead-sum div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; color: var(--muted); }
+.ahead-sum b { display: block; font: 500 17px var(--f-mono); color: var(--ink); }
+.ahead-sum b.neg { color: var(--bad); } .ahead-sum b.warn { color: var(--warn); }
+.ahead-day { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.ahead-day.low { border-color: var(--warn); } .ahead-day.neg { border-color: var(--bad); }
+.ahead-dh { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 14px; padding-bottom: 4px; border-bottom: 1px dashed var(--line); margin-bottom: 4px; }
+.ahead-dh span:last-child { font-family: var(--f-mono); font-weight: 500; white-space: nowrap; }
+.ahead-day.low .ahead-dh span:last-child { color: var(--warn); } .ahead-day.neg .ahead-dh span:last-child { color: var(--bad); }
+.ahead-it { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; font-size: 14px; padding: 3px 0; }
+.ahead-it .amt { font-family: var(--f-mono); white-space: nowrap; }
+.ahead-it .amt.in { color: var(--good); }
+.ahead-it small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.ahead-none { font-size: 13px; color: var(--muted); }
 .import-box { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .import-row { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
 .imp-list { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; max-height: 340px; overflow-y: auto; }
@@ -457,9 +473,10 @@ dialog.pw .btn-row { margin-top: 12px; }
             <div class="hint" id="balSub"></div>
           </div>
           <div class="bal-side" id="balSide"></div>
-          <div class="bal-links"><button class="link-btn" type="button" id="editBalBtn">Set starting balance</button><button class="link-btn" type="button" id="alertBtn">Settings</button></div>
+          <div class="bal-links"><button class="link-btn" type="button" id="editBalBtn">Set starting balance</button><button class="link-btn" type="button" id="aheadBtn">Look ahead</button><button class="link-btn" type="button" id="alertBtn">Settings</button></div>
         </div>
         <div class="pend-panel" id="pendPanel" hidden></div>
+        <div class="ahead" id="aheadPanel" hidden></div>
         <div class="bal-editor" id="alertEditor" hidden>
           <div class="bal-fields">
             <div class="field">
@@ -859,6 +876,7 @@ dialog.pw .btn-row { margin-top: 12px; }
     if (state.balRange[0] === "n") { const rEnd = addMonthsStr(todayStr(), state.balRange.endsWith("6") ? 6 : 3); if (rEnd > horizon) horizon = rEnd; }
     const alertEnd = addDays(todayStr(), Math.max(state.alerts.lookaheadDays, 3));
     if (alertEnd > horizon) horizon = alertEnd;
+    if (state.aheadOpen) { const ae = addDays(todayStr(), state.aheadDays || 14); if (ae > horizon) horizon = ae; }
     computeVirtual(horizon);
     $("monthLabel").textContent = monthName(mk);
     const lastMk = [...state.expenses, ...state.income].reduce((m, e) => (monthKey(e.date) > m ? monthKey(e.date) : m), state.bills.length ? shiftMonth(curMk, 11) : curMk);
@@ -1120,6 +1138,7 @@ dialog.pw .btn-row { margin-top: 12px; }
       $("balNow").insertAdjacentHTML("beforeend", `<button type="button" class="pend-btn" id="pendBtn" aria-expanded="${!!state.pendOpen}">Pending <b>${money(ps)}</b> ${state.pendOpen ? "▴" : "▾"}<small>Bank shows ${money(now + ps)}</small></button>`);
     }
     renderPending();
+    renderAhead();
 
     const endCur = monthEnd(monthKey(t));
     const inWin = e => e.date > ref && e.date <= endCur;
@@ -2123,6 +2142,77 @@ dialog.pw .btn-row { margin-top: 12px; }
     state.month = monthKey(todayStr()); render(); autopost();
     toast(`Restored ${d.expenses.length} expenses, ${(d.bills || []).length} bills and paydays`);
   };
+
+  // ----- Look ahead: day-by-day report of what's scheduled, with the running balance -----
+  state.aheadDays = (() => { try { return Number(localStorage.getItem("aheadDays")) || 14; } catch { return 14; } })();
+  function aheadData() {
+    const t = todayStr(), end = addDays(t, state.aheadDays), a = state.account;
+    const billName = id => { const b = state.bills.find(x => x.id === id); return b ? b : null; };
+    const items = [];
+    // Scheduled items still to happen (today's unfinished ones included), plus anything already entered for a future date
+    state.virtual.filter(v => v.date >= t && v.date <= end).forEach(v => {
+      const b = billName(v.billId); if (!b) return;
+      items.push({ date: v.date, name: b.name, amt: v.sign * v.amount, kind: b.kind === "income" ? "in" : b.kind === "savings" ? "save" : "bill",
+        note: b.kind === "income" ? (b.autopay ? "Paycheck / deposit" : "Deposit, mark received") : b.kind === "savings" ? "To savings" + (b.autopay ? "" : ", mark done") : (b.autopay ? "Autopay" : "Manual, tap Mark paid") + (v.due !== v.date ? ` · was due ${shortDate(v.due)}` : "") });
+    });
+    state.income.filter(e => e.date > t && e.date <= end).forEach(e => items.push({ date: e.date, name: e.source || "Deposit", amt: e.amount, kind: "in", note: "Entered" }));
+    state.expenses.filter(e => !e.card && e.date > t && e.date <= end).forEach(e => items.push({ date: e.date, name: e.note || e.category, amt: -e.amount, kind: e.billId ? "bill" : "buy", note: "Entered" }));
+    state.transfers.filter(e => e.date > t && e.date <= end && e.amount).forEach(e => items.push({ date: e.date, name: e.note || "Transfer", amt: e.direction === "from" ? e.amount : -e.amount, kind: "save", note: e.direction === "from" ? "From savings" : "To savings" }));
+    items.sort((x, y) => x.date.localeCompare(y.date) || (y.amt > 0) - (x.amt > 0));
+    const todayPlanned = items.filter(i => i.date === t).reduce((s, i) => s + i.amt, 0);
+    const start = a ? balanceAt(t >= a.asOf ? t : a.asOf) - todayPlanned : 0;
+    const days = []; let run = start, low = start, lowDay = t;
+    for (const it of items) {
+      let d = days[days.length - 1];
+      if (!d || d.date !== it.date) { d = { date: it.date, items: [] }; days.push(d); }
+      d.items.push(it); run += it.amt; d.bal = run;
+      if (run < low) { low = run; lowDay = it.date; }
+    }
+    const sum = k => items.filter(i => k(i)).reduce((s, i) => s + i.amt, 0);
+    return { t, end, start, days, low, lowDay, endBal: run, inc: sum(i => i.amt > 0 && i.kind === "in"), bills: -sum(i => i.amt < 0 && (i.kind === "bill" || i.kind === "buy")), save: -sum(i => i.kind === "save"), back: sum(i => i.kind === "save" && i.amt > 0) };
+  }
+  function renderAhead() {
+    const box = $("aheadPanel");
+    box.hidden = !state.aheadOpen;
+    $("aheadBtn").textContent = state.aheadOpen ? "Close look ahead" : "Look ahead";
+    if (!state.aheadOpen) { box.innerHTML = ""; return; }
+    if (!state.account) { box.innerHTML = '<div class="ahead-none">Set your starting balance first.</div>'; return; }
+    const r = aheadData(), lim = state.alerts.lowBalance;
+    const under = r.days.filter(d => d.bal < lim);
+    const cls = v => (v < 0 ? "neg" : v < lim ? "warn" : "");
+    box.innerHTML = `<div class="ahead-top">
+        <div class="seg" role="group" aria-label="How far ahead" id="aheadRange">${[7, 14, 28].map(n => `<button type="button" data-ad="${n}" aria-pressed="${n === state.aheadDays}">${n === 7 ? "1 week" : n === 14 ? "2 weeks" : "4 weeks"}</button>`).join("")}</div>
+        <button class="link-btn" type="button" id="aheadCopy">Copy as text</button>
+      </div>
+      <div class="ahead-sum">
+        <div>Balance now<b>${money(r.start)}</b></div>
+        <div>Coming in<b>+${money(r.inc)}</b></div>
+        <div>Bills going out<b>−${money(r.bills)}</b></div>
+        ${r.save ? `<div>To savings<b>−${money(r.save + r.back)}</b></div>` : ""}
+        <div>Lowest point · ${shortDate(r.lowDay)}<b class="${cls(r.low)}">${money(r.low)}</b></div>
+        <div>On ${shortDate(r.end)}<b class="${cls(r.endBal)}">${money(r.endBal)}</b></div>
+      </div>
+      <div class="hint">${under.length ? `${under.length} ${under.length === 1 ? "day ends" : "days end"} below your ${money0(lim)} alert level. ` : `Stays above your ${money0(lim)} alert level the whole time. `}Everyday spending isn't included. ${r.endBal >= r.start ? `After the scheduled items you'd have ${money(r.endBal - r.start)} more than now: about ${money0((r.endBal - r.start) / (state.aheadDays / 7))} a week for everyday spending if you want to end where you started.` : `Scheduled items take ${money(r.start - r.endBal)} more than comes in, so everyday spending comes out of what you have now.`}</div>
+      ${r.days.length ? r.days.map(d => `<div class="ahead-day ${d.bal < 0 ? "neg" : d.bal < lim ? "low" : ""}">
+        <div class="ahead-dh"><span>${d.date === r.t ? "Today" : parseD(d.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span><span>${money(d.bal)}</span></div>
+        ${d.items.map(i => `<div class="ahead-it"><span>${esc(i.name)}</span><span class="amt ${i.amt > 0 ? "in" : ""}">${i.amt > 0 ? "+" : "−"}${money(Math.abs(i.amt))}</span><small>${esc(i.note)}</small></div>`).join("")}
+      </div>`).join("") : '<div class="ahead-none">Nothing scheduled in this period.</div>'}`;
+  }
+  function aheadText() {
+    const r = aheadData(), L = [`Pocket Ledger look ahead: ${shortDate(r.t)} to ${shortDate(r.end)}`, `Balance now: ${money(r.start)}`, ""];
+    r.days.forEach(d => { L.push(`${d.date === r.t ? "Today" : parseD(d.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}: ends at ${money(d.bal)}`); d.items.forEach(i => L.push(`  ${i.amt > 0 ? "+" : "-"}${money(Math.abs(i.amt))}  ${i.name}`)); });
+    L.push("", `Coming in: ${money(r.inc)} · Bills: ${money(r.bills)}${r.save ? ` · Savings: ${money(r.save + r.back)}` : ""}`, `Lowest: ${money(r.low)} on ${shortDate(r.lowDay)} · Ends at ${money(r.endBal)}`, "(Scheduled items only; everyday spending not included.)");
+    return L.join("\n");
+  }
+  $("aheadBtn").onclick = () => { state.aheadOpen = !state.aheadOpen; render(); if (state.aheadOpen) $("aheadPanel").scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+  $("aheadPanel").addEventListener("click", async ev => {
+    const r = ev.target.closest("[data-ad]");
+    if (r) { state.aheadDays = Number(r.dataset.ad); try { localStorage.setItem("aheadDays", String(state.aheadDays)); } catch {} render(); return; }
+    if (ev.target.closest("#aheadCopy")) {
+      try { await navigator.clipboard.writeText(aheadText()); toast("Copied. Paste it into a message or a chat with Claude."); }
+      catch { toast("Couldn't copy on this device."); }
+    }
+  });
 
   // ----- Pending purchases from any month, with Paid buttons -----
   function renderPending() {

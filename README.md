@@ -136,6 +136,7 @@ Under **Add an expense**, tap **Edit categories** to:
 | Your card statement arrives | Tap **Update balance** on that card. |
 | A bill's amount or date changes | **Manage bills & paydays**, then **Edit** that bill. |
 | You made a mistake | Tap **Edit** or **Delete** on the entry. |
+| You want to see what's coming | Tap **Look ahead** under your balance for a day-by-day list of the next 1, 2 or 4 weeks: every bill, payday and savings transfer, the balance after each day, and the lowest point. **Copy as text** lets you paste it into a message. |
 | Once a week | Compare with your bank, and tap **Update balance** if it's off. |
 
 ---
