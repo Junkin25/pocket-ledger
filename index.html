@@ -178,6 +178,8 @@ h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw
 .payedit { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 10px; background: var(--sunk); border-radius: 8px; }
 .payedit .field { flex: 1 1 120px; }
 .payedit .field input { background: var(--surface); }
+.payedit .pend-check { flex: 1 1 100%; margin: 2px 0; }
+.payedit .pend-check input { flex: none; width: 20px; height: 20px; margin: 0; }
 .manage { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--sunk); border-radius: 8px; margin-bottom: 14px; }
 .manage .field input, .manage .field select { background: var(--surface); }
 .bill-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
@@ -991,7 +993,7 @@ dialog.pw .btn-row { margin-top: 12px; }
       ${coll === "expenses" ? `<div class="field"><label class="label-sm" for="edCat">Category</label><select id="edCat">${CATS.map(c => `<option${c.key === dr.category ? " selected" : ""}>${esc(c.key)}</option>`).join("")}</select></div>` : ""}
       ${coll === "expenses" && !e.billId && (state.debts || []).length && isCardPay(dr.category) ? `<div class="field"><label class="label-sm" for="edPays">Pays off</label><select id="edPays"><option value="">(none)</option>${state.debts.map(d => `<option value="${esc(d.id)}"${d.id === dr.paysOff ? " selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div>` : ""}
       ${coll === "expenses" && !e.billId && (state.debts || []).length && !isCardPay(dr.category) ? `<div class="field"><label class="label-sm" for="edPaid">Paid with</label><select id="edPaid"><option value="">Checking account</option>${state.debts.map(d => `<option value="${esc(d.id)}"${d.id === dr.card ? " selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div>` : ""}
-      ${coll === "expenses" && !e.billId ? `<label class="field" style="flex-direction:row;align-items:center;gap:6px;white-space:nowrap"><input id="edPend" type="checkbox"${dr.pending ? " checked" : ""}> Pending, not billed yet</label>` : ""}
+      ${coll === "expenses" && !e.billId ? `<label class="check pend-check"><input id="edPend" type="checkbox"${dr.pending ? " checked" : ""}> <span>Pending, not billed yet</span></label>` : ""}
       <button class="act primary" type="button" data-edsave="1">Save changes</button>
       <button class="act" type="button" data-edcancel="1">Cancel</button>
     </div>`;
@@ -1167,7 +1169,8 @@ dialog.pw .btn-row { margin-top: 12px; }
     const [ay, am, ad] = a.asOf.split("-").map(Number);
     $("balSub").textContent = `Started from ${money(a.start)} on ${new Date(ay, am - 1, ad).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
     // Purchases marked pending are already counted as spent, but the bank hasn't taken them yet
-    const pend = state.expenses.filter(e => e.pending && !e.card && e.date <= ref && (e.date > a.asOf || (e.date === a.asOf && a.setAt && String(e.createdAt || "") > a.setAt)));
+    // (Orders from before the starting date count too: the starting balance was entered with them already taken out)
+    const pend = state.expenses.filter(e => e.pending && !e.card && e.date <= ref);
     if (pend.length) {
       const ps = pend.reduce((s, e) => s + e.amount, 0);
       $("balNow").insertAdjacentHTML("beforeend", `<button type="button" class="pend-btn" id="pendBtn" aria-expanded="${!!state.pendOpen}">Pending <b>${money(ps)}</b> ${state.pendOpen ? "▴" : "▾"}<small>Bank shows ${money(now + ps)}</small></button>`);

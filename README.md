@@ -140,7 +140,7 @@ Under **Add an expense**, tap **Edit categories** to:
 | You pay a manual bill | Tap **Mark paid** (change the amount if it was different). |
 | A paycheck arrives early | Tap **Got it early** under Deposits. |
 | You move money to savings | Tap **Mark done**, or **Skip** for that week. |
-| You order something that charges later | Add it, tap **Edit**, tick **Pending, not billed yet**. When it's charged, tap **Pending** next to your balance to see every pending order (from any month) and tap **Paid**. |
+| You order something that charges later | Add it, tap **Edit**, tick **Pending, not billed yet**. When it's charged, tap **Pending** next to your balance to see every pending order (from any month) and tap **Paid**. If you set your starting balance while an order was still waiting to be charged, take it out of the starting balance and mark the order pending. |
 | You buy something on a credit card | Add it as usual, and choose the card under **Paid with**. |
 | You make an extra card payment | Tap **Pay** on the card, enter the amount, press **Enter**. |
 | Your card statement arrives | Tap **Update balance** on that card. |
